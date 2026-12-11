@@ -106,6 +106,7 @@ builder.Services.AddScoped<IMessageRepository, MessagesRepository>();
 builder.Services.AddScoped<IMatchRequestRepository, MatchRequestRepository>();
 builder.Services.AddScoped<IChatRoomRepository, ChatRoomRepository>();
 builder.Services.AddScoped<ITeamAuthorizationService, TeamAuthorizationService>();
+builder.Services.AddScoped<IActivityRepository, ActivityRepository>();
 
 var app = builder.Build();
 

@@ -27,6 +27,9 @@ export const EnhancedPlayer = ({
   playerRef
 }: EnhancedPlayerProps) => {
   const jerseyNumber = player.positionId?.toString() || "1"
+  // Older formations have no color saved. Fall back to the same defaults the backend
+  // assigns on creation (FormationRepository.GenerateFormationPositions): 1-11 blue, 12-22 red.
+  const jerseyColor = player.color || (player.positionId > 11 ? "#FF0000" : "#0000FF")
 
   const isGoalkeeper = player.role?.toLowerCase().includes("gk") ||
                        player.role?.toLowerCase().includes("goalkeeper") ||
@@ -73,14 +76,14 @@ export const EnhancedPlayer = ({
           </filter>
 
           <radialGradient id={`jersey-gradient-${player.id}`} cx="40%" cy="40%">
-            <stop offset="0%" stopColor={player.color} stopOpacity="1" />
-            <stop offset="100%" stopColor={player.color} stopOpacity="0.7"
-                  style={{ stopColor: `color-mix(in srgb, ${player.color} 70%, black)` }}/>
+            <stop offset="0%" stopColor={jerseyColor} stopOpacity="1" />
+            <stop offset="100%" stopColor={jerseyColor} stopOpacity="0.7"
+                  style={{ stopColor: `color-mix(in srgb, ${jerseyColor} 70%, black)` }}/>
           </radialGradient>
 
           {isGoalkeeper && (
             <pattern id={`gk-pattern-${player.id}`} patternUnits="userSpaceOnUse" width="8" height="8">
-              <rect width="8" height="8" fill={player.color} />
+              <rect width="8" height="8" fill={jerseyColor} />
               <circle cx="4" cy="4" r="1.5" fill="rgba(255,255,255,0.3)" />
             </pattern>
           )}
@@ -138,7 +141,7 @@ export const EnhancedPlayer = ({
             paintOrder: "stroke fill",
           }}
         >
-          {player.name.length > 8 ? player.name.substring(0, 7) + "." : player.name}
+          {(player.name ?? "").length > 8 ? (player.name ?? "").substring(0, 7) + "." : (player.name ?? "")}
         </text>
 
         {isGoalkeeper && (

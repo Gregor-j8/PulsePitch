@@ -4,7 +4,7 @@ import { FormationsDTO, EditFormationsDTO } from '../types';
 
 export const useGetFormationsByTeamId = (teamIds: number): UseQueryResult<FormationsDTO[], Error> => {
   return useQuery({
-    queryKey: ['formations', teamIds],
+    queryKey: ['formations', 'byTeam', teamIds],
     queryFn: () => fetchFormationsByTeamId(teamIds),
     enabled: !!teamIds,
   });
@@ -12,7 +12,7 @@ export const useGetFormationsByTeamId = (teamIds: number): UseQueryResult<Format
 
 export const useGetFormationsById = (id?: number): UseQueryResult<FormationsDTO, Error> => {
   return useQuery({
-    queryKey: ['formations', id],
+    queryKey: ['formations', 'byId', id],
     queryFn: () => fetchFormationsById(id!),
     enabled: !!id
   });
@@ -41,7 +41,7 @@ export const useEditFormations = (): UseMutationResult<FormationsDTO, Error, Edi
     mutationFn: ({ id, data }: EditFormationsVariables) => editFormations(id, data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['formations'] });
-      queryClient.invalidateQueries({ queryKey: ['formations', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['formations', 'byId', variables.id] });
     },
   });
 };

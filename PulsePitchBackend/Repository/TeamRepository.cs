@@ -146,7 +146,7 @@ namespace PulsePitch.Repository
                 TeamId = request.TeamId,
                 Role = "Player",
                 Status = team.RequiresApproval ? "pending" : null,
-                RequestedAt = DateTime.UtcNow
+                RequestedAt = DateTime.Now
             };
 
             await _context.PlayerTeams.AddAsync(playerTeam);
@@ -171,7 +171,7 @@ namespace PulsePitch.Repository
                 throw new InvalidOperationException("Invalid join request");
 
             playerTeam.Status = response.Status;
-            playerTeam.RespondedAt = DateTime.UtcNow;
+            playerTeam.RespondedAt = DateTime.Now;
 
             await _context.SaveChangesAsync();
             return playerTeam;

@@ -14,13 +14,13 @@ interface TeamsWidgetProps {
 interface Team {
   id?: number;
   name?: string;
-  teamId: string;
+  teamId: number;
   joinCode?: string;
   coachId?: string;
 }
 
 interface UserTeam {
-  teamId: string;
+  teamId: number;
 }
 
 export const TeamsWidget = ({ loggedInUser }: TeamsWidgetProps) => {
@@ -29,7 +29,7 @@ export const TeamsWidget = ({ loggedInUser }: TeamsWidgetProps) => {
   const userTeams = (loggedInUser as UserProfileDTO & { teams: UserTeam[] })?.teams || [];
 
   const teamsWithCounts = userTeams.map((userTeam: UserTeam) => {
-    const teamData = allTeams?.find((t) => String(t.id) === userTeam.teamId);
+    const teamData = allTeams?.find((t) => t.id === userTeam.teamId);
     return {
       ...teamData,
       teamId: userTeam.teamId
@@ -37,7 +37,7 @@ export const TeamsWidget = ({ loggedInUser }: TeamsWidgetProps) => {
   });
 
   const TeamCard = ({ team }: { team: Team }) => {
-    const { data: players } = useGetPlayersFromTeam(Number(team.teamId));
+    const { data: players } = useGetPlayersFromTeam(team.teamId);
     const playerCount = Array.isArray(players) ? players.length : 0;
 
     return (

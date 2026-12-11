@@ -29,6 +29,8 @@ export type {
   WalkthroughTimelineDTO,
   WalkthroughPlannerDTO,
   StepConfigDTO,
+  ActivityItemDTO,
+  ActivityType,
 } from './dtos';
 
 export type {

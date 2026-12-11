@@ -4,14 +4,10 @@ import { useEditPlayersInFormations, usePlayersByFormationId } from "../../hooks
 import {EditPlayerModal} from "./EditPlayerModal"
 import { EditFormationModal } from "./EditFormationModal"
 import { Button } from "../ui/Button"
-import * as d3 from "d3"
 import { PlayersInFormationDTO } from "../../types/dtos"
 import { Field } from "./Field"
 import { EnhancedPlayer } from "./EnhancedPlayer"
 import { SoccerBall } from "./SoccerBall"
-import { toPng } from 'html-to-image'
-import { toast } from 'react-toastify'
-import { useGetFormationsById } from "../../hooks/useFormation"
 
 interface PitchComponentProps {
   formationId: number | null;
@@ -38,7 +34,6 @@ export const PitchComponent = ({ formationId, setFormationId, setFormationModal,
   const containerRef = useRef<HTMLDivElement | null>(null)
   const playerRefs = useRef<{ [key: number]: HTMLDivElement }>({})
   const draggedPlayerRef = useRef<{ id: number; x?: number; y?: number } | null>(null)
-  const circleRef = useRef<d3.Selection<SVGCircleElement, unknown, HTMLElement, any> | null>(null)
 
   const REFERENCE_WIDTH = 1000
   const REFERENCE_HEIGHT = 700
@@ -88,32 +83,6 @@ export const PitchComponent = ({ formationId, setFormationId, setFormationModal,
     resizeObserver.observe(containerRef.current)
     return () => resizeObserver.disconnect()
   }, [])
-
-  useEffect(() => {
-      if (circleRef.current) return
-
-      const overlaySvg = d3.select("#d3-overlay")
-        .append("svg")
-        .attr("width", "100%")
-        .attr("height", "100%")
-        .style("position", "absolute")
-        .style("top", 0)
-        .style("left", 0)
-        .style("pointer-events", "none")
-        .style("z-index", 5)
-
-      circleRef.current = overlaySvg.append("circle")
-        .attr("r", 10)
-        .attr("fill", "red")
-    }, [isMobile])
-
-    useEffect(() => {
-      if (circleRef.current) {
-        circleRef.current
-          .attr("cx", ball.x)
-          .attr("cy", ball.y)
-      }
-    }, [ball])
 
   const saveToHistory = useCallback((newPlayers: PlayersInFormationDTO[]) => {
     setHistory((prev) => {
@@ -394,7 +363,6 @@ export const PitchComponent = ({ formationId, setFormationId, setFormationModal,
     </div>
       <div ref={containerRef} className="relative w-full max-w-[1000px] md:max-w-[1000px] sm:max-w-full aspect-[4/3] mx-auto">
         <Field isMobile={isMobile} />
-        <div id="d3-overlay" className="absolute inset-0 z-10 pointer-events-none" />
           <SoccerBall
             x={scaleCoordinate(ball.x, REFERENCE_WIDTH, containerSize.width)}
             y={scaleCoordinate(ball.y, REFERENCE_HEIGHT, containerSize.height)}

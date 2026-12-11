@@ -275,3 +275,13 @@ export interface WalkthroughPlannerDTO {
   createdAt: string;
   updatedAt: string;
 }
+
+export type ActivityType = 'game_result' | 'join_request' | 'member_joined' | 'message';
+
+export interface ActivityItemDTO {
+  type: ActivityType;
+  title: string;
+  detail?: string | null;
+  occurredAt: string;
+  teamId?: number | null;
+}

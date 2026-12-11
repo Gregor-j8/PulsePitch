@@ -31,8 +31,8 @@ public class WalkthroughPlannerRepository : IWalkthroughPlannerRepository
 
     public async Task<WalkthroughPlanner> CreateWalkthrough(WalkthroughPlanner walkthrough)
     {
-        walkthrough.CreatedAt = DateTime.UtcNow;
-        walkthrough.UpdatedAt = DateTime.UtcNow;
+        walkthrough.CreatedAt = DateTime.Now;
+        walkthrough.UpdatedAt = DateTime.Now;
 
         _context.WalkthroughPlanners.Add(walkthrough);
         await _context.SaveChangesAsync();
@@ -53,7 +53,7 @@ public class WalkthroughPlannerRepository : IWalkthroughPlannerRepository
         existingWalkthrough.Description = walkthrough.Description;
         existingWalkthrough.Duration = walkthrough.Duration;
         existingWalkthrough.TimelineData = walkthrough.TimelineData;
-        existingWalkthrough.UpdatedAt = DateTime.UtcNow;
+        existingWalkthrough.UpdatedAt = DateTime.Now;
 
         await _context.SaveChangesAsync();
 

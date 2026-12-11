@@ -31,7 +31,6 @@ public class FormationsController : ControllerBase
     }
 
     [HttpGet("team")]
-    [ResponseCache(Duration = 300)]
     public async Task<ActionResult<IEnumerable<FormationsDTO>>> GetAllFormations([FromQuery] List<int> id)
     {
         try

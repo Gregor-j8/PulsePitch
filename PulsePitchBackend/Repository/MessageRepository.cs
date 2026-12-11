@@ -31,6 +31,7 @@ namespace PulsePitch.Repository
             {
                 return null;
             }
+            message.SentAt = DateTime.Now;
             await _context.Messages.AddAsync(message);
             await _context.SaveChangesAsync();
             return message;
