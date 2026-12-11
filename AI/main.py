@@ -6,8 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 import io
 import av
 import numpy as np
-from team_assigner import TeamAssigner
+# trackers loads torch; it must import before team_assigner (scikit-learn) or torch's DLLs fail to load on Windows
 from trackers.tracker import TrackerRealtime
+from team_assigner import TeamAssigner
 
 app = FastAPI()
 app.add_middleware(
