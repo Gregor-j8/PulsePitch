@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from './Button';
@@ -24,6 +24,15 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   cancelText = 'Cancel',
   isLoading = false
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleConfirm = () => {
@@ -35,7 +44,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
 
       <div
-        className="relative bg-white rounded-xl shadow-2xl w-[500px] max-h-[90vh] overflow-y-auto"
+        className="relative bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-6">
@@ -44,7 +56,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               <AlertTriangle className="w-6 h-6 text-danger-600" />
             </div>
             <div className="flex-1">
-              <h3 className="text-lg font-semibold text-neutral-900 mb-2">
+              <h3 id="confirm-dialog-title" className="text-lg font-semibold text-neutral-900 mb-2">
                 {title}
               </h3>
               <p className="text-sm text-neutral-600">

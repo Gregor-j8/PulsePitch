@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import { useState, useEffect } from "react";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
@@ -39,9 +40,9 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
           requiresApproval,
         },
       });
-      alert("Team settings updated successfully!");
+      toast.success("Team settings saved.");
     } catch (error) {
-      alert(`${error} Failed to update team settings. Please try again.`);
+      toast.error("Couldn't save team settings. Please try again.");
     }
   };
 
@@ -94,7 +95,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
           <div
             className={`border-2 rounded-lg p-4 cursor-pointer transition-all ${
               isPublic
-                ? "border-blue-500 bg-blue-50"
+                ? "border-primary-500 bg-primary-50"
                 : "border-neutral-200 hover:border-neutral-300"
             }`}
             onClick={() => setIsPublic(true)}
@@ -103,7 +104,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
               <div className="flex-shrink-0">
                 <div
                   className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                    isPublic ? "border-blue-500 bg-blue-500" : "border-neutral-400"
+                    isPublic ? "border-primary-500 bg-primary-500" : "border-neutral-400"
                   }`}
                 >
                   {isPublic && <div className="w-2 h-2 bg-white rounded-full"></div>}
@@ -111,7 +112,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
               </div>
               <div className="ml-3 flex-1">
                 <div className="flex items-center gap-2 mb-1">
-                  <Globe className="w-4 h-4 text-blue-600" />
+                  <Globe className="w-4 h-4 text-primary-600" />
                   <span className="font-semibold text-neutral-900">Public Team</span>
                 </div>
                 <p className="text-sm text-neutral-600">
@@ -124,7 +125,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
           <div
             className={`border-2 rounded-lg p-4 cursor-pointer transition-all ${
               !isPublic
-                ? "border-blue-500 bg-blue-50"
+                ? "border-primary-500 bg-primary-50"
                 : "border-neutral-200 hover:border-neutral-300"
             }`}
             onClick={() => setIsPublic(false)}
@@ -133,7 +134,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
               <div className="flex-shrink-0">
                 <div
                   className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                    !isPublic ? "border-blue-500 bg-blue-500" : "border-neutral-400"
+                    !isPublic ? "border-primary-500 bg-primary-500" : "border-neutral-400"
                   }`}
                 >
                   {!isPublic && <div className="w-2 h-2 bg-white rounded-full"></div>}
@@ -141,7 +142,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
               </div>
               <div className="ml-3 flex-1">
                 <div className="flex items-center gap-2 mb-1">
-                  <Lock className="w-4 h-4 text-blue-600" />
+                  <Lock className="w-4 h-4 text-primary-600" />
                   <span className="font-semibold text-neutral-900">Private Team</span>
                 </div>
                 <p className="text-sm text-neutral-600">
@@ -191,7 +192,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
             <div
               className={`border-2 rounded-lg p-4 cursor-pointer transition-all ${
                 requiresApproval
-                  ? "border-blue-500 bg-blue-50"
+                  ? "border-primary-500 bg-primary-50"
                   : "border-neutral-200 hover:border-neutral-300"
               }`}
               onClick={() => setRequiresApproval(true)}
@@ -200,7 +201,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
                 <div className="flex-shrink-0">
                   <div
                     className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                      requiresApproval ? "border-blue-500 bg-blue-500" : "border-neutral-400"
+                      requiresApproval ? "border-primary-500 bg-primary-500" : "border-neutral-400"
                     }`}
                   >
                     {requiresApproval && <div className="w-2 h-2 bg-white rounded-full"></div>}
@@ -208,7 +209,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
                 </div>
                 <div className="ml-3 flex-1">
                   <div className="flex items-center gap-2 mb-1">
-                    <Shield className="w-4 h-4 text-blue-600" />
+                    <Shield className="w-4 h-4 text-primary-600" />
                     <span className="font-semibold text-neutral-900">Require Approval</span>
                   </div>
                   <p className="text-sm text-neutral-600">

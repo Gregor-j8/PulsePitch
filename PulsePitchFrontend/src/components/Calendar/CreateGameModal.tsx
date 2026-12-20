@@ -9,6 +9,7 @@ import { Button } from "../ui/Button"
 import { Input } from "../ui/Input"
 import { Textarea, Select } from "../ui/Input"
 import { UserProfileDTO } from "../../types"
+import { getAllMemberships } from "../../utils/teamMembership";
 
 interface CreateGameModalProps {
   onClose: () => void;
@@ -77,10 +78,10 @@ export const CreateGameModal = ({ onClose, loggedInUser }: CreateGameModalProps)
           onChange={(e) => setFormData({ ...formData, homeTeamId: e.target.value })}
           options={[
             { value: "", label: "Select Home Team" },
-            ...(loggedInUser as any).teams?.map((team: any) => ({
-              value: team.teamId,
-              label: teams?.find(m => m.id === team.teamId)?.name
-            })) ?? []
+            ...getAllMemberships(loggedInUser).map((membership) => ({
+              value: membership.teamId,
+              label: teams?.find(m => m.id === membership.teamId)?.name ?? 'Unknown Team'
+            }))
           ]}
           className="mb-2"
         />

@@ -114,6 +114,7 @@ export const useRespondToJoinRequest = (): UseMutationResult<
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['teams'] });
       queryClient.invalidateQueries({ queryKey: ['playerteams'] });
+      queryClient.invalidateQueries({ queryKey: ['playerTeam'] });
     },
   });
 };

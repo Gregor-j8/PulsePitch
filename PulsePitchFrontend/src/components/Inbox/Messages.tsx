@@ -65,12 +65,12 @@ export const Messages = ({ loggedInUser }: MessagesProps) => {
         <>
           <div className="w-1/3 border-r p-4 overflow-y-auto">
             <div className="flex justify-between align-middle">
-              <h2 className="text-lg font-semibold mb-4 text-gray-700">Chats</h2>
+              <h2 className="text-lg font-semibold mb-4 text-neutral-700">Chats</h2>
               <Plus className="mb-4" onClick={() => setNewMessageModal(true)}/>
             </div>
             {useChatRoom.map(chat => {
               return (
-                <button key={chat.id} onClick={() => setSelectedChat(chat)} className="block w-full text-left px-3 py-2 rounded-md mb-2 hover:bg-gray-100 text-gray-700">
+                <button key={chat.id} onClick={() => setSelectedChat(chat)} className="block w-full text-left px-3 py-2 rounded-md mb-2 hover:bg-neutral-100 text-neutral-700">
                   {loggedInUser.identityUserId === chat.userOne?.identityUserId ? (
                     <div>
                       <span>{chat.userTwo?.firstName}</span> <span>{chat.userTwo?.lastName}</span>
@@ -87,7 +87,7 @@ export const Messages = ({ loggedInUser }: MessagesProps) => {
           <div className="flex-1 flex flex-col p-4 h-[500px]">
             {selectedChat ? (
               <>
-                <div className="w-full border-b pb-2 mb-4 text-xl font-semibold text-gray-800">
+                <div className="w-full border-b pb-2 mb-4 text-xl font-semibold text-neutral-800">
                   {loggedInUser.identityUserId === selectedChat.userOne?.identityUserId
                     ? `${selectedChat.userTwo?.firstName} ${selectedChat.userTwo?.lastName}`
                     : `${selectedChat.userOne?.firstName} ${selectedChat.userOne?.lastName}`}
@@ -97,14 +97,14 @@ export const Messages = ({ loggedInUser }: MessagesProps) => {
                     messages.map(message => (
                       <div key={message.id} className="flex flex-col items-start relative mt-1"
                         onMouseEnter={() => { if (hoveredId !== message.id) setHoveredId(message.id); }} onMouseLeave={() => { if (hoveredId !== null) setHoveredId(null); }}>
-                        <p className="text-xs text-gray-500 mb-1">
+                        <p className="text-xs text-neutral-500 mb-1">
                           {message.sender?.firstName} {message.sender?.lastName}
                         </p>
-                        <div className="text-sm bg-gray-200 text-gray-800" style={{padding: '0.5rem 0.75rem', borderRadius: '0.375rem', maxWidth: '20rem'}}>
+                        <div className="text-sm bg-neutral-200 text-neutral-800" style={{padding: '0.5rem 0.75rem', borderRadius: '0.375rem', maxWidth: '20rem'}}>
                           {message.content}
                           {loggedInUser.id === message.senderId && hoveredId === message.id && (
                             <div className="absolute -top-2 -right-2 flex gap-1 bg-white shadow-md p-1 rounded-md">
-                              <button className="text-gray-500 hover:text-red-600" onClick={() => setDeleteConfirmId(message.id)}>
+                              <button className="text-neutral-500 hover:text-red-600" onClick={() => setDeleteConfirmId(message.id)}>
                                 <Trash size={16} />
                               </button>
                             </div>
@@ -113,7 +113,7 @@ export const Messages = ({ loggedInUser }: MessagesProps) => {
                       </div>
                     ))
                     ) : (
-                      <p className="text-sm text-gray-500 italic">No messages yet.</p>
+                      <p className="text-sm text-neutral-500 italic">No messages yet.</p>
                     )}
                 </div>
                 <div className="pt-4 border-t flex items-center gap-2">
@@ -129,7 +129,7 @@ export const Messages = ({ loggedInUser }: MessagesProps) => {
                 </div>
               </>
             ) : (
-              <div className="text-gray-500 italic flex items-center justify-center h-full">
+              <div className="text-neutral-500 italic flex items-center justify-center h-full">
                 Select a chat to view messages
               </div>
             )}

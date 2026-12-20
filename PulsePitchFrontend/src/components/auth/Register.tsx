@@ -15,11 +15,11 @@ export default function Register({ setLoggedInUser }: RegisterProps) {
   const [lastName, setLastName] = useState<string>("");
   const [userName, setUserName] = useState<string>("");
   const [email, setEmail] = useState<string>("");
-  const [imageLocation, setImageLocation] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [confirmPassword, setConfirmPassword] = useState<string>("");
   const [errors, setErrors] = useState<string[]>([]);
   const [passwordMismatch, setPasswordMismatch] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const navigate = useNavigate();
 
@@ -37,65 +37,77 @@ export default function Register({ setLoggedInUser }: RegisterProps) {
       userName,
       email,
       password,
-      address: imageLocation || "",
+      address: "",
     };
 
-    register(newUser).then((user) => {
-      if ('errors' in user && user.errors) {
-        setErrors(user.errors);
-      } else {
-        setLoggedInUser(user as UserProfileDTO);
-        navigate("/");
-      }
-    });
+    setIsSubmitting(true);
+    setErrors([]);
+    register(newUser)
+      .then((user) => {
+        if ('errors' in user && user.errors) {
+          setErrors(user.errors);
+        } else {
+          setLoggedInUser(user as UserProfileDTO);
+          navigate("/");
+        }
+      })
+      .catch(() => setErrors(["Couldn't reach the server. Please try again."]))
+      .finally(() => setIsSubmitting(false));
   };
 
   return (
-    <AuthCard title="Sign Up">
+    <AuthCard title="Create your account" subtitle="Join PulsePitch to find a team or start your own.">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Input
-          label="First Name"
-          type="text"
-          value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
-        />
-        <Input
-          label="Last Name"
-          type="text"
-          value={lastName}
-          onChange={(e) => setLastName(e.target.value)}
-        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Input
+            label="First Name"
+            type="text"
+            autoComplete="given-name"
+            required
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+          />
+          <Input
+            label="Last Name"
+            type="text"
+            autoComplete="family-name"
+            required
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+          />
+        </div>
         <Input
           label="Email"
           type="email"
+          autoComplete="email"
+          required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
         <Input
           label="User Name"
           type="text"
+          autoComplete="username"
+          required
           value={userName}
           onChange={(e) => setUserName(e.target.value)}
         />
         <Input
-          label="Image URL"
-          type="text"
-          value={imageLocation}
-          onChange={(e) => setImageLocation(e.target.value)}
-        />
-        <Input
           label="Password"
           type="password"
+          autoComplete="new-password"
+          required
           value={password}
           onChange={(e) => {
             setPasswordMismatch(false);
             setPassword(e.target.value);
           }}
-          error={passwordMismatch ? "Passwords do not match!" : ""}
         />
         <Input
           label="Confirm Password"
           type="password"
+          autoComplete="new-password"
+          required
           value={confirmPassword}
           onChange={(e) => {
             setPasswordMismatch(false);
@@ -111,10 +123,12 @@ export default function Register({ setLoggedInUser }: RegisterProps) {
         <Button
           type="submit"
           variant="primary"
+          size="lg"
           fullWidth
           disabled={passwordMismatch}
+          loading={isSubmitting}
         >
-          Register
+          Create account
         </Button>
       </form>
       <p className="text-sm text-center text-neutral-600">

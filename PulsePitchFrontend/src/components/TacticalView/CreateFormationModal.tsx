@@ -7,6 +7,7 @@ import { Button } from "../ui/Button"
 import { Input, Select } from "../ui/Input"
 import { UserProfileDTO } from "../../types/dtos"
 import { FORMATION_TEMPLATE_OPTIONS } from "../../constants/formationTemplates"
+import { getAllMemberships, isTeamStaff } from "../../utils/teamMembership";
 
 interface CreateFormationModalProps {
   loggedInUser: UserProfileDTO;
@@ -22,8 +23,8 @@ export const CreateFormationModal = ({ loggedInUser, setCreateFormationModal, se
   const handleSubmit = () => {
     if (!formation.description && !formation.name && formation.teamId !== "0") return toast.error("no valid entries")
 
-    const userTeam = (loggedInUser as any).teams?.find((t: any) => t.teamId === parseInt(formation.teamId))
-    if (!userTeam || (userTeam.role !== "Manager" && userTeam.role !== "Coach")) {
+    const userTeam = getAllMemberships(loggedInUser).find((membership) => membership.teamId === parseInt(formation.teamId))
+    if (!userTeam || !isTeamStaff(userTeam.role)) {
       return toast.error("You don't have permission to create formations for this team")
     }
 
@@ -62,10 +63,10 @@ export const CreateFormationModal = ({ loggedInUser, setCreateFormationModal, se
           onChange={(e) => setFormation({ ...formation, teamId: e.target.value })}
           options={[
             { value: "", label: "Choose a team" },
-            ...(loggedInUser as any).teams?.map((team: any) => ({
-              value: team.teamId,
-              label: teamNames?.find(t => t.id === team.teamId)?.name ?? "Unknown Team"
-            })) ?? []
+            ...getAllMemberships(loggedInUser).map((membership) => ({
+              value: membership.teamId,
+              label: teamNames?.find(t => t.id === membership.teamId)?.name ?? "Unknown Team"
+            }))
           ]}
         />
       </ModalBody>

@@ -6,7 +6,8 @@ import { Card } from "../ui/Card"
 import { Button } from "../ui/Button"
 import { Modal, ModalBody, ModalFooter } from "../ui/Modal"
 import { Input } from "../ui/Input"
-import { ConfirmDialog } from "../ui"
+import { Avatar, ConfirmDialog } from "../ui"
+import { Mail, Pencil } from "lucide-react"
 import { UserProfileDTO } from "../../types"
 
 interface ProfileProps {
@@ -68,20 +69,44 @@ export const Profile = ({ loggedInUser }: ProfileProps) => {
       { onSuccess: () => { setShowModal(false)}})}
 
   return (
-    <div style={{padding: '2rem 1rem'}}>
-      <div style={{maxWidth: '448px', margin: '0 auto'}}>
-      <Card className="p-6 mb-4">
-        <h2 className="text-xl font-bold mb-2 text-neutral-800">{userProfile.firstName} {userProfile.lastName}</h2>
-        <h2 className="text-xl font-bold mb-2 text-neutral-600">{userProfile.email}</h2>
-        {loggedInUser?.id === userProfile.id && (
-          <div className="flex flex-col gap-2 mt-4">
-            <Button variant="primary" fullWidth onClick={() => {setShowModal(true)}}>
-              Edit Profile
-            </Button>
-            <Button variant="danger" fullWidth onClick={() => setShowDeleteConfirm(true)}>Delete Account</Button>
+    <div className="mx-auto max-w-2xl">
+      <Card className="mb-4 overflow-hidden">
+        <div className="pitch-stripes h-24" />
+        <div className="px-6 pb-6">
+          <Avatar
+            firstName={userProfile.firstName}
+            lastName={userProfile.lastName}
+            size="lg"
+            className="-mt-8 mb-3 ring-4 ring-white"
+          />
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <h1 className="truncate text-2xl font-bold text-neutral-900">{userProfile.firstName} {userProfile.lastName}</h1>
+              <p className="flex items-center gap-1.5 truncate text-neutral-500">
+                <Mail className="h-4 w-4 flex-shrink-0" />
+                {userProfile.email}
+              </p>
+            </div>
+            {loggedInUser?.id === userProfile.id && (
+              <Button variant="outline" size="sm" onClick={() => setShowModal(true)}>
+                <Pencil className="mr-2 h-4 w-4" />
+                Edit profile
+              </Button>
+            )}
           </div>
-        )}
+        </div>
       </Card>
+      {loggedInUser?.id === userProfile.id && (
+        <Card className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold text-neutral-900">Delete account</h2>
+            <p className="text-sm text-neutral-500">Permanently remove your account and data.</p>
+          </div>
+          <Button variant="danger" size="sm" onClick={() => setShowDeleteConfirm(true)}>
+            Delete account
+          </Button>
+        </Card>
+      )}
       {showModal && (
         <Modal isOpen={true} onClose={() => setShowModal(false)} title="Edit Profile" size="md">
           <ModalBody>
@@ -131,7 +156,6 @@ export const Profile = ({ loggedInUser }: ProfileProps) => {
         message="Are you sure you want to delete your account? This action cannot be undone and all your data will be permanently removed."
         confirmText="Delete Account"
       />
-      </div>
     </div>
   )
 }

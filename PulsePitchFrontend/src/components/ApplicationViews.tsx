@@ -1,128 +1,101 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthorizedRoute } from "./auth/AuthorizedRoutes";
 import Login from "./auth/Login";
 import Register from "./auth/Register";
 import VideoUploader from "./SoccerVideo/SoccerVideo";
-import { Home } from "../Home/Home";
 import MyCalendar from "./Calendar/Calendar";
-import { TeamHome } from "./TeamHome/TeamHome";
 import { Profile } from "./Profile/Profile";
-import {TacticalView} from "./TacticalView/TacticalView";
+import { TacticalView } from "./TacticalView/TacticalView";
 import { Inbox } from "./Inbox/Inbox";
-import Layout from "./Layout/Layout";
-import { LoggedInUserProps } from "../types";
 import { Dashboard } from "./Dashboard";
-import { BrowseTeams } from "./Teams/BrowseTeams";
+import { FindTeam } from "./Teams/FindTeam";
+import { AppShell } from "./Layout/AppShell";
+import { TeamLayout } from "./Layout/TeamLayout";
+import { TeamOverview } from "./TeamHome/TeamOverview";
+import { TeamRoster } from "./TeamHome/TeamRoster";
+import { TeamSettingsPage } from "./TeamHome/TeamSettingsPage";
+import { NotFound } from "./NotFound";
+import { LoggedInUserProps } from "../types";
+import { AppRole } from "../constants/roles";
+import { getPreferredTeamId } from "../utils/teamMembership";
 
-export default function ApplicationViews({loggedInUser, setLoggedInUser, refreshLoggedInUser}: LoggedInUserProps) {
-  
+const PLAYER_OR_COACH = [AppRole.Player, AppRole.Coach];
+
+export default function ApplicationViews({ loggedInUser, setLoggedInUser, refreshLoggedInUser }: LoggedInUserProps) {
+  if (!loggedInUser) {
+    return (
+      <Routes>
+        <Route path="login" element={<Login setLoggedInUser={setLoggedInUser} />} />
+        <Route path="register" element={<Register setLoggedInUser={setLoggedInUser} />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
+  const preferredTeamId = getPreferredTeamId(loggedInUser);
+  const preferredTeamPath = (section: string) => (preferredTeamId ? `/teams/${preferredTeamId}${section}` : "/teams");
+
   return (
     <Routes>
-      <Route
-        index
-        element={
-          <AuthorizedRoute loggedInUser={loggedInUser} roles={["Player", "Coach"]}>
-            <Layout variant="default">
-              <Dashboard loggedInUser={loggedInUser!} refreshLoggedInUser={refreshLoggedInUser}/>
-            </Layout>
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="calendar"
-        element={
-          <AuthorizedRoute loggedInUser={loggedInUser} roles={["Player", "Coach"]}>
-            <Layout variant="default">
-              <MyCalendar loggedInUser={loggedInUser!} refreshLoggedInUser={refreshLoggedInUser}/>
-            </Layout>
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="login"
-        element={
-          <Layout variant="centered">
-            <Login setLoggedInUser={setLoggedInUser} />
-          </Layout>
-        }
-      />
+      <Route path="login" element={<Navigate to="/" replace />} />
+      <Route path="register" element={<Navigate to="/" replace />} />
 
-      <Route
-        path="register"
-        element={
-          <Layout variant="centered">
-            <Register setLoggedInUser={setLoggedInUser} />
-          </Layout>
-        }
-      />
-      <Route
-        path="home"
-        element={
-           <AuthorizedRoute loggedInUser={loggedInUser}>
-             <Layout variant="centered">
-               <Home loggedInUser={loggedInUser}/>
-             </Layout>
-           </AuthorizedRoute>
-      }
-      />
-      <Route
-        path="team"
-        element={
-          <AuthorizedRoute loggedInUser={loggedInUser}>
-            <Layout variant="default">
-              <TeamHome loggedInUser={loggedInUser} />
-            </Layout>
-           </AuthorizedRoute>
-      }
-      />
-      <Route
-        path="pitch"
-        element={
-          <AuthorizedRoute loggedInUser={loggedInUser} roles={["Coach"]}>
-            <Layout variant="full-width">
-              <TacticalView loggedInUser={loggedInUser!} />
-            </Layout>
-          </AuthorizedRoute>
-      }
-      />
-      <Route
-        path={`profile/:id`}
-        element={
-          <AuthorizedRoute loggedInUser={loggedInUser}>
-            <Layout variant="default">
-              <Profile loggedInUser={loggedInUser} />
-            </Layout>
-           </AuthorizedRoute>
-      }
-      />
-      <Route
-        path="video"
-        element={
-        <AuthorizedRoute loggedInUser={loggedInUser} roles={["Coach"]}>
-          <Layout variant="default">
-            <VideoUploader/>
-          </Layout>
-         </AuthorizedRoute>}
+      <Route element={<AppShell loggedInUser={loggedInUser} setLoggedInUser={setLoggedInUser} />}>
+        <Route
+          index
+          element={
+            <AuthorizedRoute loggedInUser={loggedInUser} roles={PLAYER_OR_COACH}>
+              <Dashboard loggedInUser={loggedInUser} refreshLoggedInUser={refreshLoggedInUser} />
+            </AuthorizedRoute>
+          }
         />
-      <Route
-        path="inbox"
-        element={
-        <AuthorizedRoute loggedInUser={loggedInUser} >
-          <Layout variant="default">
-            <Inbox loggedInUser={loggedInUser!}/>
-          </Layout>
-        </AuthorizedRoute>}
+        <Route
+          path="calendar"
+          element={
+            <AuthorizedRoute loggedInUser={loggedInUser} roles={PLAYER_OR_COACH}>
+              <MyCalendar loggedInUser={loggedInUser} refreshLoggedInUser={refreshLoggedInUser} />
+            </AuthorizedRoute>
+          }
         />
-      <Route
-        path="browse-teams"
-        element={
-        <AuthorizedRoute loggedInUser={loggedInUser} roles={["Player", "Coach"]}>
-          <Layout variant="default">
-            <BrowseTeams loggedInUser={loggedInUser!}/>
-          </Layout>
-        </AuthorizedRoute>}
+        <Route path="inbox" element={<Inbox loggedInUser={loggedInUser} />} />
+        <Route path="profile/:id" element={<Profile loggedInUser={loggedInUser} />} />
+        <Route
+          path="video"
+          element={
+            <AuthorizedRoute loggedInUser={loggedInUser} roles={[AppRole.Coach]}>
+              <VideoUploader />
+            </AuthorizedRoute>
+          }
         />
-      <Route path="*" element={<p>Whoops, nothing here...</p>} />
+
+        <Route
+          path="teams"
+          element={<FindTeam loggedInUser={loggedInUser} refreshLoggedInUser={refreshLoggedInUser} />}
+        />
+        <Route
+          path="teams/:teamId"
+          element={<TeamLayout loggedInUser={loggedInUser} refreshLoggedInUser={refreshLoggedInUser} />}
+        >
+          <Route index element={<TeamOverview />} />
+          <Route path="roster" element={<TeamRoster />} />
+          <Route
+            path="tactics"
+            element={
+              <AuthorizedRoute loggedInUser={loggedInUser} roles={[AppRole.Coach]}>
+                <TacticalView />
+              </AuthorizedRoute>
+            }
+          />
+          <Route path="settings" element={<TeamSettingsPage />} />
+        </Route>
+
+        <Route path="home" element={<Navigate to="/teams" replace />} />
+        <Route path="browse-teams" element={<Navigate to="/teams" replace />} />
+        <Route path="team" element={<Navigate to={preferredTeamPath("")} replace />} />
+        <Route path="pitch" element={<Navigate to={preferredTeamPath("/tactics")} replace />} />
+
+        <Route path="*" element={<NotFound />} />
+      </Route>
     </Routes>
   );
 }

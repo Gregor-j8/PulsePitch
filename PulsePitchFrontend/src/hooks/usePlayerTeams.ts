@@ -10,7 +10,7 @@ export const usePlayerTeams = (): UseQueryResult<PlayerTeamDTO[], Error> => {
   });
 };
 
-export const useGetPlayersFromTeam = (id?: number): UseQueryResult<PlayerTeamDTO, Error> => {
+export const useGetPlayersFromTeam = (id?: number): UseQueryResult<PlayerTeamDTO[], Error> => {
   return useQuery({
     queryKey: ['playerTeam', id],
     queryFn: () => fetchPlayerTeamById(id!),

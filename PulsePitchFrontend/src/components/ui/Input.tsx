@@ -1,80 +1,79 @@
-import React from 'react';
+import React, { ReactNode, useId } from 'react';
 import { InputProps, SelectProps, TextareaProps } from '../../types';
 
-export const Input: React.FC<InputProps> = ({
-  label,
-  error,
-  helperText,
-  className = '',
-  ...props
-}) => {
-  const inputStyles = `
-    w-full px-4 py-2 rounded-lg border
-    ${error
+const fieldStyles = (hasError: boolean, className: string) =>
+  [
+    'w-full px-4 py-2 rounded-lg border bg-white text-neutral-900',
+    hasError
       ? 'border-danger-500 focus:ring-danger-500 focus:border-danger-500'
-      : 'border-neutral-300 focus:ring-primary-500 focus:border-primary-500'
-    }
-    focus:outline-none focus:ring-2 focus:ring-offset-0
-    disabled:bg-neutral-100 disabled:cursor-not-allowed
-    transition-colors duration-200
-    ${className}
-  `;
+      : 'border-neutral-300 focus:ring-primary-500 focus:border-primary-500',
+    'focus:outline-none focus:ring-2 focus:ring-offset-0',
+    'disabled:bg-neutral-100 disabled:cursor-not-allowed',
+    'transition-colors duration-200',
+    className,
+  ].join(' ');
 
+interface FieldWrapperProps {
+  fieldId: string;
+  label?: string;
+  error?: string;
+  helperText?: string;
+  children: ReactNode;
+}
+
+const FieldWrapper = ({ fieldId, label, error, helperText, children }: FieldWrapperProps) => (
+  <div className="w-full">
+    {label && (
+      <label htmlFor={fieldId} className="block text-sm font-medium text-neutral-700 mb-1">
+        {label}
+      </label>
+    )}
+    {children}
+    {error && (
+      <p id={`${fieldId}-message`} className="mt-1 text-sm text-danger-600">
+        {error}
+      </p>
+    )}
+    {helperText && !error && (
+      <p id={`${fieldId}-message`} className="mt-1 text-sm text-neutral-500">
+        {helperText}
+      </p>
+    )}
+  </div>
+);
+
+const useFieldId = (id?: string) => {
+  const generatedId = useId();
+  return id ?? generatedId;
+};
+
+const describedBy = (fieldId: string, error?: string, helperText?: string) =>
+  error || helperText ? `${fieldId}-message` : undefined;
+
+export const Input: React.FC<InputProps> = ({ id, label, error, helperText, className = '', ...props }) => {
+  const fieldId = useFieldId(id);
   return (
-    <div className="w-full">
-      {label && (
-        <label className="block text-sm font-medium text-neutral-700 mb-1">
-          {label}
-        </label>
-      )}
+    <FieldWrapper fieldId={fieldId} label={label} error={error} helperText={helperText}>
       <input
-        className={inputStyles}
+        id={fieldId}
+        className={fieldStyles(!!error, className)}
+        aria-invalid={!!error || undefined}
+        aria-describedby={describedBy(fieldId, error, helperText)}
         {...props}
       />
-      {error && (
-        <p className="mt-1 text-sm text-danger-600">
-          {error}
-        </p>
-      )}
-      {helperText && !error && (
-        <p className="mt-1 text-sm text-neutral-500">
-          {helperText}
-        </p>
-      )}
-    </div>
+    </FieldWrapper>
   );
 };
 
-export const Select: React.FC<SelectProps> = ({
-  label,
-  error,
-  helperText,
-  options = [],
-  className = '',
-  ...props
-}) => {
-  const selectStyles = `
-    w-full px-4 py-2 rounded-lg border
-    text-neutral-900 bg-white
-    ${error
-      ? 'border-danger-500 focus:ring-danger-500 focus:border-danger-500'
-      : 'border-neutral-300 focus:ring-primary-500 focus:border-primary-500'
-    }
-    focus:outline-none focus:ring-2 focus:ring-offset-0
-    disabled:bg-neutral-100 disabled:cursor-not-allowed
-    transition-colors duration-200
-    ${className}
-  `;
-
+export const Select: React.FC<SelectProps> = ({ id, label, error, helperText, options = [], className = '', ...props }) => {
+  const fieldId = useFieldId(id);
   return (
-    <div className="w-full">
-      {label && (
-        <label className="block text-sm font-medium text-neutral-700 mb-1">
-          {label}
-        </label>
-      )}
+    <FieldWrapper fieldId={fieldId} label={label} error={error} helperText={helperText}>
       <select
-        className={selectStyles}
+        id={fieldId}
+        className={fieldStyles(!!error, className)}
+        aria-invalid={!!error || undefined}
+        aria-describedby={describedBy(fieldId, error, helperText)}
         {...props}
       >
         {options.map((option) => (
@@ -83,62 +82,22 @@ export const Select: React.FC<SelectProps> = ({
           </option>
         ))}
       </select>
-      {error && (
-        <p className="mt-1 text-sm text-danger-600">
-          {error}
-        </p>
-      )}
-      {helperText && !error && (
-        <p className="mt-1 text-sm text-neutral-500">
-          {helperText}
-        </p>
-      )}
-    </div>
+    </FieldWrapper>
   );
 };
 
-export const Textarea: React.FC<TextareaProps> = ({
-  label,
-  error,
-  helperText,
-  className = '',
-  ...props
-}) => {
-  const textareaStyles = `
-    w-full px-4 py-2 rounded-lg border
-    ${error
-      ? 'border-danger-500 focus:ring-danger-500 focus:border-danger-500'
-      : 'border-neutral-300 focus:ring-primary-500 focus:border-primary-500'
-    }
-    focus:outline-none focus:ring-2 focus:ring-offset-0
-    disabled:bg-neutral-100 disabled:cursor-not-allowed
-    transition-colors duration-200
-    resize-vertical
-    ${className}
-  `;
-
+export const Textarea: React.FC<TextareaProps> = ({ id, label, error, helperText, className = '', ...props }) => {
+  const fieldId = useFieldId(id);
   return (
-    <div className="w-full">
-      {label && (
-        <label className="block text-sm font-medium text-neutral-700 mb-1">
-          {label}
-        </label>
-      )}
+    <FieldWrapper fieldId={fieldId} label={label} error={error} helperText={helperText}>
       <textarea
-        className={textareaStyles}
+        id={fieldId}
+        className={fieldStyles(!!error, `resize-y ${className}`)}
+        aria-invalid={!!error || undefined}
+        aria-describedby={describedBy(fieldId, error, helperText)}
         {...props}
       />
-      {error && (
-        <p className="mt-1 text-sm text-danger-600">
-          {error}
-        </p>
-      )}
-      {helperText && !error && (
-        <p className="mt-1 text-sm text-neutral-500">
-          {helperText}
-        </p>
-      )}
-    </div>
+    </FieldWrapper>
   );
 };
 

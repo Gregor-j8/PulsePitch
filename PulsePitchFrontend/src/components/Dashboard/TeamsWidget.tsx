@@ -4,106 +4,103 @@ import { useGetPlayersFromTeam } from "../../hooks/usePlayerTeams";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui";
-import { Shield, Users } from "lucide-react";
-import { UserProfileDTO } from "../../types";
+import { Clock, Shield, Users } from "lucide-react";
+import { TeamMembershipDTO, UserProfileDTO } from "../../types";
+import { MembershipStatus } from "../../constants/roles";
+import { getAllMemberships, isActiveMembership } from "../../utils/teamMembership";
 
 interface TeamsWidgetProps {
   loggedInUser: UserProfileDTO;
 }
 
-interface Team {
-  id?: number;
-  name?: string;
-  teamId: number;
-  joinCode?: string;
-  coachId?: string;
+interface TeamRowProps {
+  membership: TeamMembershipDTO;
+  teamName: string;
+  onOpen: (teamId: number) => void;
 }
 
-interface UserTeam {
-  teamId: number;
-}
+const TeamRow = ({ membership, teamName, onOpen }: TeamRowProps) => {
+  const isActive = isActiveMembership(membership);
+  const { data: roster } = useGetPlayersFromTeam(isActive ? membership.teamId : undefined);
+  const memberCount = (roster ?? []).filter(isActiveMembership).length;
+
+  const content = (
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        <div className="w-9 h-9 rounded-lg bg-primary-50 flex items-center justify-center flex-shrink-0">
+          <Shield className="w-5 h-5 text-primary-700" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <h3 className="font-medium text-neutral-900 text-sm truncate">{teamName}</h3>
+          <p className="text-xs text-neutral-500">{membership.role}</p>
+        </div>
+      </div>
+      {isActive ? (
+        <div className="flex items-center gap-1 text-neutral-500 text-sm flex-shrink-0 ml-2">
+          <Users className="w-4 h-4" />
+          <span>{memberCount}</span>
+        </div>
+      ) : (
+        <span className="ml-2 flex flex-shrink-0 items-center gap-1 rounded-full bg-accent-100 px-2 py-0.5 text-xs font-medium text-accent-700">
+          <Clock className="h-3 w-3" />
+          Pending
+        </span>
+      )}
+    </div>
+  );
+
+  if (!isActive) {
+    return <div className="w-full p-3 rounded-lg border border-dashed border-neutral-300 opacity-80">{content}</div>;
+  }
+
+  return (
+    <button
+      className="w-full text-left p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-50/40 transition-colors"
+      onClick={() => onOpen(membership.teamId)}
+    >
+      {content}
+    </button>
+  );
+};
 
 export const TeamsWidget = ({ loggedInUser }: TeamsWidgetProps) => {
   const navigate = useNavigate();
   const { data: allTeams, isLoading } = useTeams();
-  const userTeams = (loggedInUser as UserProfileDTO & { teams: UserTeam[] })?.teams || [];
-
-  const teamsWithCounts = userTeams.map((userTeam: UserTeam) => {
-    const teamData = allTeams?.find((t) => t.id === userTeam.teamId);
-    return {
-      ...teamData,
-      teamId: userTeam.teamId
-    };
-  });
-
-  const TeamCard = ({ team }: { team: Team }) => {
-    const { data: players } = useGetPlayersFromTeam(team.teamId);
-    const playerCount = Array.isArray(players) ? players.length : 0;
-
-    return (
-      <button
-        className="w-full text-left p-3 rounded-lg border border-neutral-200 hover:bg-neutral-50 transition-colors"
-        onClick={() => navigate('/team')}
-      >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
-              <Shield className="w-5 h-5 text-blue-700" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h3 className="font-medium text-neutral-900 text-sm truncate">
-                {team.name}
-              </h3>
-            </div>
-          </div>
-          <div className="flex items-center gap-1 text-neutral-500 text-sm flex-shrink-0 ml-2">
-            <Users className="w-4 h-4" />
-            <span>{playerCount}</span>
-          </div>
-        </div>
-      </button>
-    );
-  };
-
-  if (isLoading) {
-    return (
-      <Card className="p-6 bg-white h-[500px] flex flex-col">
-        <div className="flex items-center justify-center flex-1">
-          <div className="text-neutral-500 text-sm">Loading...</div>
-        </div>
-      </Card>
-    );
-  }
-
-  const hasTeams = teamsWithCounts.length > 0;
+  const memberships = getAllMemberships(loggedInUser).filter(
+    (membership) => membership.status !== MembershipStatus.Rejected
+  );
+  const teamName = (teamId: number) => allTeams?.find((team) => team.id === teamId)?.name ?? `Team ${teamId}`;
 
   return (
-    <Card className="p-6 bg-white h-[500px] flex flex-col">
+    <Card className="p-6 h-[500px] flex flex-col">
       <div className="mb-6 flex justify-between items-center flex-shrink-0">
-        <h2 className="text-lg font-semibold text-neutral-900">Teams</h2>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => navigate('/home')}
-        >
-          Join
+        <h2 className="text-lg font-semibold text-neutral-900">My Teams</h2>
+        <Button variant="ghost" size="sm" onClick={() => navigate("/teams")}>
+          Find a team
         </Button>
       </div>
 
-      {!hasTeams ? (
+      {isLoading ? (
+        <div className="flex items-center justify-center flex-1 text-neutral-500 text-sm">Loading...</div>
+      ) : memberships.length === 0 ? (
         <div className="flex-1 flex items-center justify-center">
           <EmptyState
             icon={Shield}
             title="No Teams"
             description="Join a team to get started."
-            actionLabel="Find Team"
-            onAction={() => navigate('/home')}
+            actionLabel="Find a team"
+            onAction={() => navigate("/teams")}
           />
         </div>
       ) : (
         <div className="space-y-2 overflow-y-auto flex-1">
-          {teamsWithCounts.map((team: Team) => (
-            <TeamCard key={team.teamId} team={team} />
+          {memberships.map((membership) => (
+            <TeamRow
+              key={membership.id}
+              membership={membership}
+              teamName={teamName(membership.teamId)}
+              onOpen={(teamId) => navigate(`/teams/${teamId}`)}
+            />
           ))}
         </div>
       )}

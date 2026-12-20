@@ -173,8 +173,8 @@ export const AdminDashboard = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Card className="p-6 bg-white">
             <div className="flex items-center gap-4">
-              <div className="p-3 bg-blue-100 rounded-lg">
-                <Users className="w-6 h-6 text-blue-600" />
+              <div className="p-3 bg-primary-100 rounded-lg">
+                <Users className="w-6 h-6 text-primary-600" />
               </div>
               <div>
                 <p className="text-sm text-neutral-600">Total Users</p>
@@ -229,7 +229,7 @@ export const AdminDashboard = () => {
                   {user.roles && user.roles.map((role) => (
                     <span
                       key={role}
-                      className="px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-700"
+                      className="px-2 py-1 text-xs font-medium rounded-full bg-primary-100 text-primary-700"
                     >
                       {role}
                     </span>

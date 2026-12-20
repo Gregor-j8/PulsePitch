@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
 import { usePendingJoinRequests, useRespondToJoinRequest } from "../../hooks/useTeams";
@@ -18,9 +19,9 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
         playerTeamId,
         response: { status },
       });
-      alert(`Request ${status}!`);
+      toast.success(status === "accepted" ? "Request accepted. They're on the team!" : "Request declined.");
     } catch (error) {
-      alert(`${error}Failed to ${status === "accepted" ? "accept" : "reject"} request. Please try again.`);
+      toast.error(`Couldn't ${status === "accepted" ? "accept" : "decline"} the request. Please try again.`);
     }
   };
 
@@ -52,7 +53,7 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
     <div className="space-y-4">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-2xl font-bold text-neutral-900">Pending Join Requests</h2>
-        <span className="px-3 py-1 text-sm font-medium rounded-full bg-blue-100 text-blue-700">
+        <span className="px-3 py-1 text-sm font-medium rounded-full bg-primary-100 text-primary-700">
           {requests.length} {requests.length === 1 ? 'request' : 'requests'}
         </span>
       </div>
@@ -62,8 +63,8 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
           <Card key={request.id} className="p-4 bg-white hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
-                  <UserCircle className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 rounded-full bg-primary-100 flex items-center justify-center">
+                  <UserCircle className="w-6 h-6 text-primary-600" />
                 </div>
 
                 <div>

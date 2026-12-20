@@ -12,6 +12,7 @@ import { EventDetailsModal } from "../Calendar/EventDetailsModal";
 import { GameDetailsModals } from "../Calendar/GameDetailsModal";
 import EditEventModal from "../Calendar/EditModal";
 import { GameEditModal } from "../Calendar/GameEditModal";
+import { getAllMemberships } from "../../utils/teamMembership";
 
 interface UpcomingEventsWidgetProps {
   loggedInUser: UserProfileDTO;
@@ -61,7 +62,7 @@ const isSameDay = (date1: Date, date2: Date) => {
 export const UpcomingEventsWidget = ({ loggedInUser }: UpcomingEventsWidgetProps) => {
   const navigate = useNavigate();
   const { data: events, isLoading: eventsLoading } = useTeamEvents(loggedInUser.id);
-  const teamIds = (loggedInUser as any).teams?.map((team: any) => team.teamId) ?? [];
+  const teamIds = getAllMemberships(loggedInUser).map((membership) => membership.teamId);
   const { data: games, isLoading: gamesLoading } = useTeamGames(false, teamIds);
   const createEvent = useCreateTeamEvent();
 
@@ -170,18 +171,18 @@ export const UpcomingEventsWidget = ({ loggedInUser }: UpcomingEventsWidgetProps
                 key={index}
                 className={`rounded-lg border p-3 min-h-[100px] transition-colors ${
                   isToday
-                    ? 'bg-blue-50 border-blue-200'
+                    ? 'bg-primary-50 border-primary-200'
                     : 'bg-neutral-50 border-neutral-200'
                 }`}
               >
                 <div className="mb-2 text-center">
                   <div className={`text-xs font-medium uppercase tracking-wide ${
-                    isToday ? 'text-blue-600' : 'text-neutral-500'
+                    isToday ? 'text-primary-600' : 'text-neutral-500'
                   }`}>
                     {dayName}
                   </div>
                   <div className={`text-2xl font-bold mt-1 ${
-                    isToday ? 'text-blue-700' : 'text-neutral-900'
+                    isToday ? 'text-primary-700' : 'text-neutral-900'
                   }`}>
                     {dayNumber}
                   </div>
@@ -195,7 +196,7 @@ export const UpcomingEventsWidget = ({ loggedInUser }: UpcomingEventsWidgetProps
                         className={`w-full text-left px-2 py-1.5 rounded text-xs font-medium transition-opacity hover:opacity-70 ${
                           event.type === 'game'
                             ? 'bg-green-500 text-white'
-                            : 'bg-blue-500 text-white'
+                            : 'bg-primary-500 text-white'
                         }`}
                         onClick={() => handleEventClick(event)}
                       >

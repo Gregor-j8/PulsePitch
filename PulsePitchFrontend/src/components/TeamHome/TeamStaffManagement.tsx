@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import { useState } from "react";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
@@ -34,15 +35,15 @@ export const TeamStaffManagement = ({ teamId, teamMembers, availableUsers }: Tea
       });
 
       if (response.ok) {
-        alert("Member added successfully!");
+        toast.success("Member added successfully!");
         setSelectedUserId(null);
         setSelectedRole("Player");
       } else {
-        alert("Failed to add member");
+        toast.error("Failed to add member");
       }
     } catch (error) {
       console.error("Error adding member:", error);
-      alert("Error adding member");
+      toast.error("Error adding member");
     }
   };
 
@@ -60,14 +61,14 @@ export const TeamStaffManagement = ({ teamId, teamMembers, availableUsers }: Tea
       });
 
       if (response.ok) {
-        alert("Role updated successfully!");
+        toast.success("Role updated successfully!");
         setEditingMemberId(null);
       } else {
-        alert("Failed to update role");
+        toast.error("Failed to update role");
       }
     } catch (error) {
       console.error("Error updating role:", error);
-      alert("Error updating role");
+      toast.error("Error updating role");
     }
   };
 
@@ -83,13 +84,13 @@ export const TeamStaffManagement = ({ teamId, teamMembers, availableUsers }: Tea
       });
 
       if (response.ok) {
-        alert("Member removed successfully!");
+        toast.success("Member removed successfully!");
       } else {
-        alert("Failed to remove member");
+        toast.error("Failed to remove member");
       }
     } catch (error) {
       console.error("Error removing member:", error);
-      alert("Error removing member");
+      toast.error("Error removing member");
     }
   };
 

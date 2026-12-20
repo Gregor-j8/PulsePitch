@@ -2,17 +2,31 @@
 @import "tailwindcss";
 
 @theme {
-  /* Primary Colors (Blue) */
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
+  --color-primary-50: #ecfdf5;
+  --color-primary-100: #d1fae5;
+  --color-primary-200: #a7f3d0;
+  --color-primary-300: #6ee7b7;
+  --color-primary-400: #34d399;
+  --color-primary-500: #10b981;
+  --color-primary-600: #059669;
+  --color-primary-700: #047857;
+  --color-primary-800: #065f46;
+  --color-primary-900: #064e3b;
+
+  --color-accent-50: #fffbeb;
+  --color-accent-100: #fef3c7;
+  --color-accent-200: #fde68a;
+  --color-accent-300: #fcd34d;
+  --color-accent-400: #fbbf24;
+  --color-accent-500: #f59e0b;
+  --color-accent-600: #d97706;
+  --color-accent-700: #b45309;
+
+  --color-sidebar: #0f172a;
+  --color-sidebar-hover: #1e293b;
+  --color-sidebar-border: #1e293b;
+  --color-sidebar-text: #cbd5e1;
+  --color-sidebar-muted: #64748b;
 
   /* Success Colors (Green) */
   --color-success-50: #f0fdf4;
@@ -62,7 +76,8 @@
   --color-neutral-800: #1f2937;
   --color-neutral-900: #111827;
 
-  --spacing-navbar: 4rem; /* 64px - Fixed navbar height */
+  --spacing-sidebar: 16rem;
+  --spacing-topbar: 3.5rem;
 
   --radius-sm: 0.25rem; /* 4px */
   --radius-md: 0.5rem; /* 8px */
@@ -92,16 +107,20 @@
 
 
 @layer utilities {
-  .navbar-offset {
-    padding-top: var(--spacing-navbar);
-  }
-
   .focus-ring {
     @apply focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2;
   }
 
   .interactive-hover {
     @apply transition-all duration-200 hover:shadow-lg;
+  }
+
+  .pitch-stripes {
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--color-primary-700) 0 48px,
+      var(--color-primary-800) 48px 96px
+    );
   }
 
   .text-balance {

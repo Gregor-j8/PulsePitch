@@ -1,46 +1,32 @@
 import { useState } from 'react'
+import { Inbox as InboxIcon, MessageSquare, Trophy } from 'lucide-react'
 import { Messages } from './Messages'
 import { MatchRequest } from './MatchRequest'
-import { Card } from '../ui/Card'
-import { Button } from '../ui/Button'
+import { Card, PageHeader, TabItem, Tabs } from '../ui'
 import { UserProfileDTO } from '../../types'
 
 interface InboxProps {
   loggedInUser: UserProfileDTO;
 }
 
+type InboxTab = 'messages' | 'match-requests'
+
+const INBOX_TABS: TabItem<InboxTab>[] = [
+  { key: 'messages', label: 'Messages', icon: MessageSquare },
+  { key: 'match-requests', label: 'Match requests', icon: Trophy },
+]
+
 export const Inbox = ({ loggedInUser }: InboxProps) => {
-  const [activeTab, setActiveTab] = useState<'messages' | 'notifications'>('messages')
+  const [activeTab, setActiveTab] = useState<InboxTab>('messages')
   return (
-    <div style={{padding: '2rem 1rem'}}>
-      <Card style={{maxWidth: '896px', margin: '0 auto'}}>
-        <div className="border-b px-6 py-4 bg-gradient-to-r from-primary-50 to-primary-100">
-          <div className="flex space-x-4">
-            <Button
-              onClick={() => setActiveTab('messages')}
-              variant={activeTab === 'messages' ? 'primary' : 'ghost'}
-              className="flex-1"
-            >
-              Messages
-            </Button>
-            <Button
-              onClick={() => setActiveTab('notifications')}
-              variant={activeTab === 'notifications' ? 'primary' : 'ghost'}
-              className="flex-1"
-            >
-              Match Request
-            </Button>
-          </div>
-        </div>
-        <div>
-          {activeTab === 'messages' && (
-            <Messages loggedInUser={loggedInUser} />
-          )}
-          {activeTab === 'notifications' && (
-            <MatchRequest loggedInUser={loggedInUser}/>
-          )}
-        </div>
+    <>
+      <PageHeader title="Inbox" subtitle="Conversations and match invitations" icon={InboxIcon}>
+        <Tabs items={INBOX_TABS} activeKey={activeTab} onChange={setActiveTab} ariaLabel="Inbox sections" />
+      </PageHeader>
+      <Card>
+        {activeTab === 'messages' && <Messages loggedInUser={loggedInUser} />}
+        {activeTab === 'match-requests' && <MatchRequest loggedInUser={loggedInUser} />}
       </Card>
-    </div>
+    </>
   )
 }

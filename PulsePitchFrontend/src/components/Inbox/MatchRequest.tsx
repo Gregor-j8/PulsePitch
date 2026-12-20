@@ -6,6 +6,7 @@ import { Button } from "../ui/Button"
 import { EmptyState } from "../ui"
 import { formatDate } from "../../utils"
 import { UserProfileDTO } from "../../types"
+import { getAllMemberships, isTeamStaff } from "../../utils/teamMembership";
 
 interface MatchRequestProps {
   loggedInUser: UserProfileDTO;
@@ -51,7 +52,7 @@ export const MatchRequest = ({ loggedInUser }: MatchRequestProps) => {
                   Scheduled for: {formatDate(match.proposedDate)}
                 </p>
               </div>
-              {match.status === null && (loggedInUser as any).teams?.some((t: any) => t.teamId === match.awayTeam?.id && (t.role === "Manager" || t.role === "Coach")) && (
+              {match.status === null && getAllMemberships(loggedInUser).some((membership) => membership.teamId === match.awayTeam?.id && isTeamStaff(membership.role)) && (
                 <div className="flex space-x-2 mt-2 sm:mt-0">
                   <Button
                     variant="success"

@@ -66,8 +66,8 @@ export const MessagesWidget = ({ loggedInUser }: MessagesWidgetProps) => {
                 onClick={() => navigate('/inbox')}
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                    <span className="text-blue-700 font-semibold text-sm">
+                  <div className="w-9 h-9 rounded-full bg-primary-100 flex items-center justify-center flex-shrink-0">
+                    <span className="text-primary-700 font-semibold text-sm">
                       {otherUser?.firstName?.charAt(0)}{otherUser?.lastName?.charAt(0)}
                     </span>
                   </div>

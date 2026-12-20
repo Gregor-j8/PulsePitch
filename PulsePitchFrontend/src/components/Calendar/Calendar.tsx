@@ -15,9 +15,10 @@ import { GameDetailsModals } from "./GameDetailsModal"
 import { useTeamGames } from "../../hooks/UseGames"
 import { GameEditModal } from "./GameEditModal"
 import { Button } from "../ui/Button"
-import { EmptyState } from "../ui"
-import { Calendar as CalendarIcon, Filter } from "lucide-react"
+import { EmptyState, PageHeader } from "../ui"
+import { Calendar as CalendarIcon, CalendarDays, Filter } from "lucide-react"
 import { UserProfileDTO } from "../../types"
+import { getAllMemberships } from "../../utils/teamMembership";
 
 interface MyCalendarProps {
   loggedInUser: UserProfileDTO;
@@ -41,7 +42,7 @@ const eventValidationSchema = Yup.object({
 
 export default function MyCalendar({loggedInUser, refreshLoggedInUser}: MyCalendarProps) {
   const { data: calendarEvents } = useTeamEvents(loggedInUser.id)
-  const { data: calenderGames } = useTeamGames(false, (loggedInUser as any).teams?.map((team: any) => team.teamId) ?? [])
+  const { data: calenderGames } = useTeamGames(false, getAllMemberships(loggedInUser).map((membership) => membership.teamId))
   const { data: allTeams } = useTeams()
   const createEvent = useCreateTeamEvent()
   const calendarRef = useRef<FullCalendar>(null)
@@ -105,13 +106,10 @@ export default function MyCalendar({loggedInUser, refreshLoggedInUser}: MyCalend
   const hasEvents = (calendarEvents && calendarEvents.length > 0) || (calenderGames && calenderGames.length > 0);
 
   const userTeams = useMemo(() => {
-    return (loggedInUser as any).teams?.map((team: any) => {
-      const teamData = allTeams?.find((t: any) => t.id === parseInt(team.teamId));
-      return {
-        id: parseInt(team.teamId),
-        name: teamData?.name || 'Unknown Team'
-      };
-    }) ?? [];
+    return getAllMemberships(loggedInUser).map((membership) => ({
+      id: membership.teamId,
+      name: allTeams?.find((t) => t.id === membership.teamId)?.name || 'Unknown Team'
+    }));
   }, [loggedInUser, allTeams]);
 
   const formattedEvents = useMemo(() => {
@@ -163,25 +161,30 @@ export default function MyCalendar({loggedInUser, refreshLoggedInUser}: MyCalend
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-2 overflow-x-hidden">
-      <div className="mb-4 space-y-4">
-        <div className="flex flex-wrap justify-between items-center gap-4">
-          <h1 className="text-2xl font-bold text-neutral-900">Calendar</h1>
-          <div className="flex gap-2">
+    <div className="w-full overflow-x-hidden">
+      <PageHeader
+        title="Calendar"
+        subtitle="Training, events and matches for all your teams"
+        icon={CalendarDays}
+        actions={
+          <>
             <button
               onClick={() => setShowMobileFilters(!showMobileFilters)}
               className="lg:hidden px-3 py-2 rounded-md border border-neutral-300 hover:bg-neutral-50 transition-colors"
+              aria-label="Toggle filters"
             >
               <Filter className="w-4 h-4 text-neutral-600" />
             </button>
-            <Button variant="primary" size="sm" onClick={() => setShowCreateModal(true)}>
-              Create Event
+            <Button variant="outline" size="sm" onClick={() => setShowCreateModal(true)}>
+              New event
             </Button>
-            <Button variant="success" size="sm" onClick={() => setshowCreateGameModal(true)}>
-              Create Game
+            <Button variant="primary" size="sm" onClick={() => setshowCreateGameModal(true)}>
+              New match
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      />
+      <div className="mb-4 space-y-4">
 
         <div className="flex items-center gap-4 flex-wrap">
           <div className="flex gap-1 bg-neutral-100 rounded-lg p-1">
@@ -249,7 +252,7 @@ export default function MyCalendar({loggedInUser, refreshLoggedInUser}: MyCalend
                   type="checkbox"
                   checked={showEventTypes.events}
                   onChange={(e) => setShowEventTypes(prev => ({...prev, events: e.target.checked}))}
-                  className="rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                  className="rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
                 />
                 <span className="text-sm text-neutral-700">Events</span>
               </label>
@@ -274,7 +277,7 @@ export default function MyCalendar({loggedInUser, refreshLoggedInUser}: MyCalend
                     type="checkbox"
                     checked={selectedTeams.has(team.id)}
                     onChange={() => toggleTeamFilter(team.id)}
-                    className="rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                    className="rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
                   />
                   <span className="text-sm text-neutral-700">{team.name}</span>
                 </label>
@@ -306,7 +309,7 @@ export default function MyCalendar({loggedInUser, refreshLoggedInUser}: MyCalend
                     type="checkbox"
                     checked={showEventTypes.events}
                     onChange={(e) => setShowEventTypes(prev => ({...prev, events: e.target.checked}))}
-                    className="rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                    className="rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
                   />
                   <span className="text-sm text-neutral-700">Events</span>
                 </label>
@@ -331,7 +334,7 @@ export default function MyCalendar({loggedInUser, refreshLoggedInUser}: MyCalend
                       type="checkbox"
                       checked={selectedTeams.has(team.id)}
                       onChange={() => toggleTeamFilter(team.id)}
-                      className="rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                      className="rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
                     />
                     <span className="text-sm text-neutral-700">{team.name}</span>
                   </label>

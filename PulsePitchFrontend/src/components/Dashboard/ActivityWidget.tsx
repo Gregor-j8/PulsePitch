@@ -13,14 +13,16 @@ interface ActivityWidgetProps {
 interface ActivityStyle {
   icon: LucideIcon;
   iconClassName: string;
-  linkTo: string;
+  linkTo: (item: ActivityItemDTO) => string;
 }
 
+const teamPath = (item: ActivityItemDTO, section: string) => (item.teamId ? `/teams/${item.teamId}${section}` : "/teams");
+
 const ACTIVITY_STYLES: Record<ActivityType, ActivityStyle> = {
-  game_result: { icon: Trophy, iconClassName: "bg-amber-100 text-amber-700", linkTo: "/calendar" },
-  join_request: { icon: UserPlus, iconClassName: "bg-purple-100 text-purple-700", linkTo: "/team" },
-  member_joined: { icon: Users, iconClassName: "bg-green-100 text-green-700", linkTo: "/team" },
-  message: { icon: MessageSquare, iconClassName: "bg-blue-100 text-blue-700", linkTo: "/inbox" },
+  game_result: { icon: Trophy, iconClassName: "bg-amber-100 text-amber-700", linkTo: () => "/calendar" },
+  join_request: { icon: UserPlus, iconClassName: "bg-purple-100 text-purple-700", linkTo: (item) => teamPath(item, "/settings") },
+  member_joined: { icon: Users, iconClassName: "bg-green-100 text-green-700", linkTo: (item) => teamPath(item, "/roster") },
+  message: { icon: MessageSquare, iconClassName: "bg-blue-100 text-blue-700", linkTo: () => "/inbox" },
 };
 
 const OUTCOME_CLASSNAMES: Record<string, string> = {
@@ -67,7 +69,7 @@ interface ActivityRowProps {
   onOpen: (path: string) => void;
 }
 
-const ActivityRow = ({ item, onOpen }: ActivityRowProps) => {
+export const ActivityRow = ({ item, onOpen }: ActivityRowProps) => {
   const style = ACTIVITY_STYLES[item.type] ?? ACTIVITY_STYLES.message;
   const Icon = style.icon;
   const outcomeClassName = item.type === "game_result" && item.detail ? OUTCOME_CLASSNAMES[item.detail] : undefined;
@@ -76,7 +78,7 @@ const ActivityRow = ({ item, onOpen }: ActivityRowProps) => {
     <li>
       <button
         className="w-full text-left p-3 rounded-lg border border-neutral-200 hover:bg-neutral-50 transition-colors"
-        onClick={() => onOpen(style.linkTo)}
+        onClick={() => onOpen(style.linkTo(item))}
       >
         <div className="flex items-start gap-3">
           <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${style.iconClassName}`}>

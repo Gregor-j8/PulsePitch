@@ -7,7 +7,17 @@ export interface UserProfileDTO {
   lastName: string;
   address: string;
   roles: string[];
-  teams?: string[];
+  teams?: TeamMembershipDTO[];
+}
+
+export interface TeamMembershipDTO {
+  id: number;
+  playerId: number;
+  teamId: number;
+  role: string;
+  status?: string | null;
+  requestedAt?: string | null;
+  respondedAt?: string | null;
 }
 
 export interface TeamDTO {

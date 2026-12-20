@@ -6,6 +6,7 @@ import { Button } from "../ui/Button"
 import { Input } from "../ui/Input"
 import { Textarea, Select } from "../ui/Input"
 import { UserProfileDTO } from "../../types"
+import { getAllMemberships } from "../../utils/teamMembership";
 
 interface CreateEventFormValues {
   title: string;
@@ -93,10 +94,10 @@ export default function CreateEventModal({ formik, onClose, loggedInUser, isLoad
             onBlur={formik.handleBlur}
             options={[
               { value: "", label: "Select Team" },
-              ...(loggedInUser as any).teams?.map((e: any) => ({
-                value: e.teamId,
-                label: team?.find(t => t.id === e.teamId)?.name || e.name || 'Unknown Team'
-              })) ?? []
+              ...getAllMemberships(loggedInUser).map((membership) => ({
+                value: membership.teamId,
+                label: team?.find(t => t.id === membership.teamId)?.name || 'Unknown Team'
+              }))
             ]}
             error={formik.touched.teamId && formik.errors.teamId ? formik.errors.teamId : undefined}
           />
