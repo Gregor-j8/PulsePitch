@@ -1,3 +1,9 @@
+export interface UserProfileSummaryDTO {
+  id: number;
+  firstName: string;
+  lastName: string;
+}
+
 export interface UserProfileDTO {
   id: number;
   identityUserId: string;

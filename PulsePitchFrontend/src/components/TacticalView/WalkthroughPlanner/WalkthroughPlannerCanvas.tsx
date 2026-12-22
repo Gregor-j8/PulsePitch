@@ -55,7 +55,13 @@ export const WalkthroughPlannerCanvas = ({
   const [historyIndex, setHistoryIndex] = useState(0);
   const pendingHistorySave = useRef(false);
 
-  const { data: savedWalkthroughs, isLoading: isLoadingSaved } = useGetWalkthroughsByFormationId(formationId);
+  const {
+    data: savedWalkthroughs,
+    isLoading: isLoadingSaved,
+    isError: failedToLoadSaved,
+    refetch: retryLoadSaved,
+  } = useGetWalkthroughsByFormationId(formationId);
+  const isSavedStateUnknown = isLoadingSaved || failedToLoadSaved;
   const createWalkthrough = useCreateWalkthrough();
   const updateWalkthrough = useUpdateWalkthrough();
   const isSaving = createWalkthrough.isPending || updateWalkthrough.isPending;
@@ -191,7 +197,7 @@ export const WalkthroughPlannerCanvas = ({
   }, [formationId, timeline, selectedWalkthroughId, walkthroughName, createWalkthrough, updateWalkthrough]);
 
   const handleFieldClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isEditMode || !containerRef.current) return;
+    if (!isEditMode || isSavedStateUnknown || !containerRef.current) return;
 
     const rect = containerRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -254,7 +260,7 @@ export const WalkthroughPlannerCanvas = ({
     setPlaybackState(draft => {
       draft.currentTime = Math.min(playbackState.currentTime + 1500, timeline.duration);
     });
-  }, [isEditMode, selectedEntityType, selectedPlayerId, containerSize, playbackState.currentTime, mutateTimeline, players, setPlaybackState, timeline.duration, timeline.steps, activeStep]);
+  }, [isEditMode, isSavedStateUnknown, selectedEntityType, selectedPlayerId, containerSize, playbackState.currentTime, mutateTimeline, players, setPlaybackState, timeline.duration, timeline.steps, activeStep]);
 
   const handleKeyframeDrag = useCallback((playerId: number, keyframeIndex: number, newX: number, newY: number) => {
     setTimeline(draft => {
@@ -444,6 +450,14 @@ export const WalkthroughPlannerCanvas = ({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
+        {failedToLoadSaved ? (
+          <p className="flex items-center gap-2 text-sm text-danger-600" role="alert">
+            Couldn't load the saved walkthrough, so editing is paused to avoid overwriting it.
+            <button type="button" onClick={() => void retryLoadSaved()} className="font-medium underline">
+              Retry
+            </button>
+          </p>
+        ) : (
         <p className="text-sm text-neutral-500">
           {isLoadingSaved
             ? 'Loading saved walkthrough...'
@@ -451,12 +465,13 @@ export const WalkthroughPlannerCanvas = ({
               ? `${walkthroughName ?? 'Walkthrough'} · last saved ${lastSavedAt.toLocaleString()}`
               : 'Pick a player, turn on edit mode and click the pitch to plot their run. Space plays it back.'}
         </p>
+        )}
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={() => setShowPaths(!showPaths)}>
             {showPaths ? <EyeOff className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
             {showPaths ? 'Hide paths' : 'Show paths'}
           </Button>
-          <Button size="sm" onClick={handleSaveWalkthrough} loading={isSaving}>
+          <Button size="sm" onClick={handleSaveWalkthrough} loading={isSaving} disabled={isSavedStateUnknown}>
             <Save className="mr-2 h-4 w-4" />
             Save
           </Button>

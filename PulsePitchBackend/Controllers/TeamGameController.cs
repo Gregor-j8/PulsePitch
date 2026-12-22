@@ -6,6 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace PulsePitch.Controllers;
 
@@ -18,17 +19,24 @@ public class TeamGameController : ControllerBase
     private readonly ITeamGameRepository _TeamGameRepo;
     private readonly IMapper _mapper;
     private readonly ILogger<TeamGameController> _logger;
+    private readonly ITeamAuthorizationService _authService;
 
-    public TeamGameController(PulsePitchDbContext context, ITeamGameRepository teamGame, IMapper mapper, ILogger<TeamGameController> logger)
+    public TeamGameController(PulsePitchDbContext context, ITeamGameRepository teamGame, IMapper mapper, ILogger<TeamGameController> logger, ITeamAuthorizationService authService)
     {
         _context = context;
         _TeamGameRepo = teamGame;
         _mapper = mapper;
         _logger = logger;
+        _authService = authService;
     }
 
+    private string CurrentIdentityUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+    private async Task<bool> CanManageEitherTeam(int homeTeamId, int awayTeamId, string identityUserId) =>
+        await _authService.CanManageSchedule(homeTeamId, identityUserId) ||
+        await _authService.CanManageSchedule(awayTeamId, identityUserId);
+
     [HttpGet("team")]
-    [ResponseCache(Duration = 300)]
     public async Task<ActionResult<IEnumerable<TeamGame>>> GetTeamGameByTeamId([FromQuery] string? home, [FromQuery] List<int> id)
     {
         try
@@ -71,6 +79,12 @@ public class TeamGameController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+            if (!await _authService.CanManageSchedule(teamDTO.HomeTeamId, userId))
+                return Forbid();
+
             TeamGame teamGame = _mapper.Map<TeamGame>(teamDTO);
             await _TeamGameRepo.CreateTeamGame(teamGame);
             return Ok();
@@ -90,6 +104,20 @@ public class TeamGameController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+
+            var existing = await _context.TeamGames.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id);
+            if (existing == null)
+                return NotFound();
+            if (!await CanManageEitherTeam(existing.HomeTeamId, existing.AwayTeamId, userId))
+                return Forbid();
+            var changesTeams = (teamGame.HomeTeamId != 0 && teamGame.HomeTeamId != existing.HomeTeamId) ||
+                               (teamGame.AwayTeamId != 0 && teamGame.AwayTeamId != existing.AwayTeamId);
+            if (changesTeams && !await CanManageEitherTeam(teamGame.HomeTeamId, teamGame.AwayTeamId, userId))
+                return Forbid();
+
             TeamGame tg = _mapper.Map<TeamGame>(teamGame);
             await _TeamGameRepo.UpdateTeamGame(id, tg);
             return Ok();
@@ -106,6 +134,16 @@ public class TeamGameController : ControllerBase
     {
         try
         {
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+
+            var existing = await _context.TeamGames.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id);
+            if (existing == null)
+                return NotFound();
+            if (!await CanManageEitherTeam(existing.HomeTeamId, existing.AwayTeamId, userId))
+                return Forbid();
+
             await _TeamGameRepo.DeleteTeamGame(id);
             return NoContent();
         }

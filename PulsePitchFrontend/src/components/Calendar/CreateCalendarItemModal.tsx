@@ -3,11 +3,13 @@ import { toast } from "react-toastify";
 import { CalendarClock, Trophy } from "lucide-react";
 import { useCreateTeamEvent, useGetEventsForDropdown } from "../../hooks/useEvents";
 import { useCreateTeamGame } from "../../hooks/UseGames";
-import { useCreateMatchRequest } from "../../hooks/useMatchRequest";
+import { useCreateMatchRequest, useDeleteMatchRequest } from "../../hooks/useMatchRequest";
+import { MatchRequestDTO } from "../../types";
+import { getApiErrorMessage } from "../../utils/apiError";
 import { useTeams } from "../../hooks/useTeams";
 import { CalendarKind, CalendarTeam } from "../../hooks/useCalendarItems";
 import { TimeRange } from "../../utils/calendar";
-import { Button, Modal, ModalBody, ModalFooter } from "../ui";
+import { Button, Modal, ModalBody, ModalFooter, SegmentedControl, SegmentedOption } from "../ui";
 import { EventFields, GameFields } from "./CalendarFormFields";
 import { EventFormValues, FormErrors, GameFormValues, hasErrors, validateEvent, validateGame } from "./calendarForms";
 
@@ -19,9 +21,9 @@ interface CreateCalendarItemModalProps {
   onClose: () => void;
 }
 
-const KIND_OPTIONS = [
-  { key: "event" as const, label: "Event", icon: CalendarClock },
-  { key: "game" as const, label: "Match", icon: Trophy },
+const KIND_OPTIONS: SegmentedOption<CalendarKind>[] = [
+  { key: "event", label: "Event", icon: CalendarClock },
+  { key: "game", label: "Match", icon: Trophy },
 ];
 
 export const CreateCalendarItemModal = ({ userId, staffTeams, initialTeamId, initialRange, onClose }: CreateCalendarItemModalProps) => {
@@ -49,7 +51,8 @@ export const CreateCalendarItemModal = ({ userId, staffTeams, initialTeamId, ini
   const createEvent = useCreateTeamEvent();
   const createGame = useCreateTeamGame();
   const createMatchRequest = useCreateMatchRequest();
-  const isSaving = createEvent.isPending || createGame.isPending || createMatchRequest.isPending;
+  const deleteMatchRequest = useDeleteMatchRequest();
+  const isSaving = createEvent.isPending || createGame.isPending || createMatchRequest.isPending || deleteMatchRequest.isPending;
 
   const switchKind = (nextKind: CalendarKind) => {
     if (nextKind === "game") setGameValues((values) => ({ ...values, start: eventValues.start, end: eventValues.end }));
@@ -83,25 +86,38 @@ export const CreateCalendarItemModal = ({ userId, staffTeams, initialTeamId, ini
     if (hasErrors(errors)) return;
     const homeTeamId = Number(gameValues.homeTeamId);
     const awayTeamId = Number(gameValues.awayTeamId);
+    const opponent = allTeams?.find((team) => team.id === awayTeamId)?.name ?? "the other team";
+
+    let request: MatchRequestDTO;
     try {
-      await Promise.all([
-        createMatchRequest.mutateAsync({
-          proposedDate: gameValues.start,
-          message: gameValues.message,
-          homeTeamId,
-          awayTeamId,
-          senderId: userId,
-          recieverId: "",
-          status: "pending",
-        }),
-        createGame.mutateAsync({ start: gameValues.start, end: gameValues.end, homeTeamId, awayTeamId, result: "" }),
-      ]);
-      const opponent = allTeams?.find((team) => team.id === awayTeamId)?.name ?? "the other team";
-      toast.success(`Match request sent to ${opponent}.`);
-      onClose();
-    } catch {
-      toast.error("Couldn't create the match. Please try again.");
+      request = await createMatchRequest.mutateAsync({
+        proposedDate: gameValues.start,
+        message: gameValues.message,
+        homeTeamId,
+        awayTeamId,
+        senderId: userId,
+        recieverId: "",
+        status: "pending",
+      });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Couldn't send the match request. Please try again."));
+      return;
     }
+
+    try {
+      await createGame.mutateAsync({ start: gameValues.start, end: gameValues.end, homeTeamId, awayTeamId, result: "" });
+    } catch {
+      try {
+        await deleteMatchRequest.mutateAsync(request.id);
+        toast.error("Couldn't add the match to the calendar, so the request was withdrawn. Please try again.");
+      } catch {
+        toast.error(`The request to ${opponent} was sent, but the match couldn't be added to the calendar. Withdraw it from the Inbox before trying again.`);
+      }
+      return;
+    }
+
+    toast.success(`Match request sent to ${opponent}. It goes on the calendar once they accept.`);
+    onClose();
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -114,23 +130,7 @@ export const CreateCalendarItemModal = ({ userId, staffTeams, initialTeamId, ini
     <Modal isOpen onClose={onClose} title="Add to calendar" size="sm">
       <form onSubmit={handleSubmit} noValidate>
         <ModalBody className="space-y-5">
-          <div role="radiogroup" aria-label="What are you adding?" className="grid grid-cols-2 gap-1 rounded-lg bg-neutral-100 p-1">
-            {KIND_OPTIONS.map(({ key, label, icon: Icon }) => (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={kind === key}
-                onClick={() => switchKind(key)}
-                className={`flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition-colors ${
-                  kind === key ? "bg-surface text-neutral-900 shadow-sm" : "text-neutral-600 hover:text-neutral-900"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl options={KIND_OPTIONS} value={kind} onChange={switchKind} ariaLabel="What are you adding?" fullWidth />
 
           {kind === "event" ? (
             <EventFields

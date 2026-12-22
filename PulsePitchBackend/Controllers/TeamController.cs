@@ -37,7 +37,6 @@ public class TeamController : ControllerBase
     }
 
     [HttpGet]
-    [ResponseCache(Duration = 300)]
     public async Task<ActionResult<IEnumerable<TeamDTO>>> GetAllTeams()
     {
         try
@@ -201,7 +200,6 @@ public class TeamController : ControllerBase
     }
 
     [HttpGet("public")]
-    [ResponseCache(Duration = 60)]
     public async Task<ActionResult<IEnumerable<PublicTeamSearchDTO>>> GetPublicTeams()
     {
         try

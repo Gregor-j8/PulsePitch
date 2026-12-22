@@ -6,6 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace PulsePitch.Controllers;
 
@@ -18,17 +19,20 @@ public class PlayerTeamController : ControllerBase
     private readonly IPlayerTeamRepository _playerTeamRepo;
     private readonly IMapper _mapper;
     private readonly ILogger<PlayerTeamController> _logger;
+    private readonly ITeamAuthorizationService _authService;
 
-    public PlayerTeamController(PulsePitchDbContext context, IPlayerTeamRepository playerTeamRepo, IMapper mapper, ILogger<PlayerTeamController> logger)
+    public PlayerTeamController(PulsePitchDbContext context, IPlayerTeamRepository playerTeamRepo, IMapper mapper, ILogger<PlayerTeamController> logger, ITeamAuthorizationService authService)
     {
         _context = context;
         _playerTeamRepo = playerTeamRepo;
         _mapper = mapper;
         _logger = logger;
+        _authService = authService;
     }
 
+    private string CurrentIdentityUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
     [HttpGet]
-    [ResponseCache(Duration = 300)]
     public async Task<ActionResult<IEnumerable<PlayerTeamDTO>>> GetAllTeams()
     {
         try
@@ -71,6 +75,12 @@ public class PlayerTeamController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+            if (!await _authService.CanManageRoster(payerTeamDTO.TeamId, userId))
+                return Forbid();
+
             PlayerTeam playerteam = _mapper.Map<PlayerTeam>(payerTeamDTO);
             await _playerTeamRepo.CreatePlayerTeams(playerteam);
             return Ok();
@@ -90,6 +100,19 @@ public class PlayerTeamController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+
+            var existing = await _context.PlayerTeams.AsNoTracking().FirstOrDefaultAsync(pt => pt.Id == id);
+            if (existing == null)
+                return NotFound();
+            if (!await _authService.CanManageRoster(existing.TeamId, userId))
+                return Forbid();
+            var movesToAnotherTeam = PlayerteamDTO.TeamId != 0 && PlayerteamDTO.TeamId != existing.TeamId;
+            if (movesToAnotherTeam && !await _authService.CanManageRoster(PlayerteamDTO.TeamId, userId))
+                return Forbid();
+
             PlayerTeam playerTeam = _mapper.Map<PlayerTeam>(PlayerteamDTO);
             await _playerTeamRepo.UpdatePlayerTeams(id, playerTeam);
             return Ok();
@@ -106,6 +129,17 @@ public class PlayerTeamController : ControllerBase
     {
         try
         {
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+
+            var existing = await _context.PlayerTeams.AsNoTracking().FirstOrDefaultAsync(pt => pt.Id == id);
+            if (existing == null)
+                return NotFound();
+            var isOwnMembership = existing.PlayerId == await _authService.GetUserProfileId(userId);
+            if (!isOwnMembership && !await _authService.CanManageRoster(existing.TeamId, userId))
+                return Forbid();
+
             await _playerTeamRepo.DeletePlayerTeams(id);
             return NoContent();
         }

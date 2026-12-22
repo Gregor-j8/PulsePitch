@@ -6,6 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace PulsePitch.Controllers;
 
@@ -18,14 +19,18 @@ public class MessageController : ControllerBase
     private readonly IMessageRepository _MessageRepo;
     private readonly IMapper _mapper;
     private readonly ILogger<MessageController> _logger;
+    private readonly ITeamAuthorizationService _authService;
 
-    public MessageController(PulsePitchDbContext context, IMessageRepository MessagesRepo, IMapper mapper, ILogger<MessageController> logger)
+    public MessageController(PulsePitchDbContext context, IMessageRepository MessagesRepo, IMapper mapper, ILogger<MessageController> logger, ITeamAuthorizationService authService)
     {
         _context = context;
         _MessageRepo = MessagesRepo;
         _mapper = mapper;
         _logger = logger;
+        _authService = authService;
     }
+
+    private string CurrentIdentityUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
     [HttpGet("{userid}")]
     public async Task<ActionResult<IEnumerable<MessageDTO>>> GetMessagesByUserId(int userid)
@@ -106,6 +111,17 @@ public class MessageController : ControllerBase
     {
         try
         {
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+
+            var message = await _context.Messages.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+            if (message == null)
+                return NotFound();
+            var profileId = await _authService.GetUserProfileId(userId);
+            if (message.SenderId != profileId && !await _authService.IsAdmin(userId))
+                return Forbid();
+
             await _MessageRepo.DeleteMessageById(id);
             return NoContent();
         }
@@ -121,6 +137,18 @@ public class MessageController : ControllerBase
     {
         try
         {
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+
+            var room = await _context.ChatRoom.AsNoTracking().FirstOrDefaultAsync(r => r.Id == roomid);
+            if (room == null)
+                return NotFound();
+            var profileId = await _authService.GetUserProfileId(userId);
+            var isParticipant = room.UserOneId == profileId || room.UserTwoId == profileId;
+            if (!isParticipant && !await _authService.IsAdmin(userId))
+                return Forbid();
+
             await _MessageRepo.DeleteMessageByRoomId(roomid);
             return NoContent();
         }

@@ -20,3 +20,6 @@ export { Avatar } from './Avatar';
 export { StatTile } from './StatTile';
 
 export { SkeletonRows } from './Skeleton';
+
+export { SegmentedControl } from './SegmentedControl';
+export type { SegmentedOption } from './SegmentedControl';

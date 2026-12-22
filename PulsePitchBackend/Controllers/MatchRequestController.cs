@@ -6,6 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace PulsePitch.Controllers;
 
@@ -18,14 +19,26 @@ public class MatchRequestController : ControllerBase
     private readonly IMatchRequestRepository _MatchRequestRepo;
     private readonly IMapper _mapper;
     private readonly ILogger<MatchRequestController> _logger;
+    private readonly ITeamAuthorizationService _authService;
 
-    public MatchRequestController(PulsePitchDbContext context, IMatchRequestRepository MatchRequestsRepo, IMapper mapper, ILogger<MatchRequestController> logger)
+    public MatchRequestController(PulsePitchDbContext context, IMatchRequestRepository MatchRequestsRepo, IMapper mapper, ILogger<MatchRequestController> logger, ITeamAuthorizationService authService)
     {
+        _authService = authService;
         _context = context;
         _MatchRequestRepo = MatchRequestsRepo;
         _mapper = mapper;
         _logger = logger;
     }
+
+    private string CurrentIdentityUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+    private Task<int?> FindTeamManagerProfileId(int teamId) =>
+        _context.PlayerTeams
+            .AsNoTracking()
+            .Where(pt => pt.TeamId == teamId && pt.Role == "Manager" && (pt.Status == null || pt.Status == "accepted"))
+            .OrderBy(pt => pt.Id)
+            .Select(pt => (int?)pt.PlayerId)
+            .FirstOrDefaultAsync();
 
     [HttpGet("user/{userid}")]
     public async Task<ActionResult<IEnumerable<MatchRequestDTO>>> GetMatchRequestsByUserId(int userid)
@@ -69,10 +82,30 @@ public class MatchRequestController : ControllerBase
                 return BadRequest("Match request data is required");
             }
 
-            UserProfile receiverProfile = await _context.UserProfiles.FirstOrDefaultAsync(p => p.IdentityUserId == matchRequest.RecieverId);
-            if (receiverProfile == null)
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+            if (!await _authService.CanManageSchedule(matchRequest.HomeTeamId, userId))
+                return Forbid();
+            var senderProfileId = await _authService.GetUserProfileId(userId);
+            if (senderProfileId == null)
+                return Unauthorized();
+
+            int? receiverProfileId;
+            if (string.IsNullOrEmpty(matchRequest.RecieverId))
             {
-                return NotFound("Receiver profile not found");
+                receiverProfileId = await FindTeamManagerProfileId(matchRequest.AwayTeamId);
+                if (receiverProfileId == null)
+                    return BadRequest(new { message = "The other team has no manager to receive the request" });
+            }
+            else
+            {
+                UserProfile receiverProfile = await _context.UserProfiles.FirstOrDefaultAsync(p => p.IdentityUserId == matchRequest.RecieverId);
+                if (receiverProfile == null)
+                {
+                    return NotFound("Receiver profile not found");
+                }
+                receiverProfileId = receiverProfile.Id;
             }
 
             MatchRequest matchRequestEntity = new MatchRequest
@@ -80,9 +113,9 @@ public class MatchRequestController : ControllerBase
                 ProposedDate = matchRequest.ProposedDate,
                 Message = matchRequest.Message,
                 HomeTeamId = matchRequest.HomeTeamId,
-                SenderId = matchRequest.SenderId,
+                SenderId = senderProfileId.Value,
                 AwayTeamId = matchRequest.AwayTeamId,
-                RecieverId = receiverProfile.Id,
+                RecieverId = receiverProfileId.Value,
                 Status = matchRequest.Status
             };
 
@@ -112,6 +145,15 @@ public class MatchRequestController : ControllerBase
                 return BadRequest("Match request data is required");
             }
 
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+            var existing = await _context.MatchRequest.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+            if (existing == null)
+                return NotFound();
+            if (!await _authService.CanManageSchedule(existing.HomeTeamId, userId))
+                return Forbid();
+
             var matchRequests = await _MatchRequestRepo.EditMatchRequest(id, matchRequest);
             var matchRequestsDtos = _mapper.Map<MatchRequestDTO>(matchRequests);
             return Ok(matchRequestsDtos);
@@ -133,6 +175,15 @@ public class MatchRequestController : ControllerBase
                 return BadRequest("Response data is required");
             }
 
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+            var existing = await _context.MatchRequest.AsNoTracking().FirstOrDefaultAsync(m => m.Id == matchid);
+            if (existing == null)
+                return NotFound();
+            if (!await _authService.CanManageSchedule(existing.AwayTeamId, userId))
+                return Forbid();
+
             var matchRequests = await _MatchRequestRepo.ResponseMatchRequest(matchid, response);
             var matchRequestsDtos = _mapper.Map<MatchRequestDTO>(matchRequests);
             return Ok(matchRequestsDtos);
@@ -149,6 +200,17 @@ public class MatchRequestController : ControllerBase
     {
         try
         {
+            var userId = CurrentIdentityUserId;
+            if (userId == null)
+                return Unauthorized();
+            var existing = await _context.MatchRequest.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+            if (existing == null)
+                return NotFound();
+            var profileId = await _authService.GetUserProfileId(userId);
+            var isParty = existing.SenderId == profileId || existing.RecieverId == profileId;
+            if (!isParty && !await _authService.IsAdmin(userId))
+                return Forbid();
+
             await _MatchRequestRepo.DeleteMatchRequestById(id);
             return NoContent();
         }

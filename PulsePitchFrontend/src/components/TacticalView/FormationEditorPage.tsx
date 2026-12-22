@@ -4,7 +4,7 @@ import { ArrowLeft, Clapperboard, LayoutGrid, Settings2 } from "lucide-react";
 import { useGetFormationsById } from "../../hooks/useFormation";
 import { usePlayersByFormationId } from "../../hooks/usePlayersInFormation";
 import { useCurrentTeam } from "../../hooks/useCurrentTeam";
-import { Button } from "../ui";
+import { Button, SegmentedControl, SegmentedOption } from "../ui";
 import { LoadingSpinner } from "../LoadingPage";
 import { NotFound } from "../NotFound";
 import { FormationDetailsModal } from "./FormationDetailsModal";
@@ -13,7 +13,7 @@ import { WalkthroughPlannerCanvas } from "./WalkthroughPlanner/WalkthroughPlanne
 
 type EditorTab = "formation" | "walkthrough";
 
-const TABS: { key: EditorTab; label: string; icon: typeof LayoutGrid }[] = [
+const TABS: SegmentedOption<EditorTab>[] = [
   { key: "formation", label: "Formation", icon: LayoutGrid },
   { key: "walkthrough", label: "Walkthrough", icon: Clapperboard },
 ];
@@ -56,23 +56,7 @@ export const FormationEditorPage = () => {
 
         <div className="flex items-center gap-2">
           {isStaff && (
-            <div role="tablist" aria-label="Editor mode" className="flex gap-1 rounded-lg bg-neutral-100 p-1">
-              {TABS.map(({ key, label, icon: Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === key}
-                  onClick={() => selectTab(key)}
-                  className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                    activeTab === key ? "bg-surface text-neutral-900 shadow-sm" : "text-neutral-600 hover:text-neutral-900"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl options={TABS} value={activeTab} onChange={selectTab} ariaLabel="Editor mode" />
           )}
           {isStaff && (
             <Button variant="ghost" size="sm" onClick={() => setShowDetails(true)}>
