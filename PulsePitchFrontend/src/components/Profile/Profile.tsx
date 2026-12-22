@@ -6,7 +6,7 @@ import { Card } from "../ui/Card"
 import { Button } from "../ui/Button"
 import { Modal, ModalBody, ModalFooter } from "../ui/Modal"
 import { Input } from "../ui/Input"
-import { Avatar, ConfirmDialog } from "../ui"
+import { Avatar } from "../ui"
 import { Mail, Pencil } from "lucide-react"
 import { UserProfileDTO } from "../../types"
 
@@ -26,7 +26,6 @@ export const Profile = ({ loggedInUser }: ProfileProps) => {
   const updateUserProfileMutation = useEditUserProfile()
   const { mutate: updateUserProfile } = updateUserProfileMutation
   const [showModal, setShowModal] = useState<boolean>(false)
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false)
   const [formData, setFormData] = useState<ProfileFormData>({ firstName: '', lastName: '', email: ''})
   const [errors, setErrors] = useState<Partial<ProfileFormData>>({})
 
@@ -96,17 +95,6 @@ export const Profile = ({ loggedInUser }: ProfileProps) => {
           </div>
         </div>
       </Card>
-      {loggedInUser?.id === userProfile.id && (
-        <Card className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="font-semibold text-neutral-900">Delete account</h2>
-            <p className="text-sm text-neutral-500">Permanently remove your account and data.</p>
-          </div>
-          <Button variant="danger" size="sm" onClick={() => setShowDeleteConfirm(true)}>
-            Delete account
-          </Button>
-        </Card>
-      )}
       {showModal && (
         <Modal isOpen={true} onClose={() => setShowModal(false)} title="Edit Profile" size="md">
           <ModalBody>
@@ -145,17 +133,6 @@ export const Profile = ({ loggedInUser }: ProfileProps) => {
           </ModalFooter>
         </Modal>
       )}
-      <ConfirmDialog
-        isOpen={showDeleteConfirm}
-        onClose={() => setShowDeleteConfirm(false)}
-        onConfirm={() => {
-          console.log("Delete account confirmed")
-          setShowDeleteConfirm(false)
-        }}
-        title="Delete Account"
-        message="Are you sure you want to delete your account? This action cannot be undone and all your data will be permanently removed."
-        confirmText="Delete Account"
-      />
     </div>
   )
 }

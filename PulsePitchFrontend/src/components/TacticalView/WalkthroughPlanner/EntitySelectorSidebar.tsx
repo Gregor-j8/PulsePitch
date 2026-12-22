@@ -148,7 +148,7 @@ export const EntitySelectorSidebar = ({
                 }
               `}
             >
-              <div className="w-5 h-5 rounded-full bg-surface border-2 border-neutral-400 flex-shrink-0" />
+              <div className="w-5 h-5 rounded-full bg-white border-2 border-neutral-400 flex-shrink-0" />
               <span>Ball</span>
             </button>
           </div>

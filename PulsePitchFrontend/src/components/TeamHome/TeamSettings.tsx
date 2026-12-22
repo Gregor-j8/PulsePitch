@@ -41,7 +41,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
         },
       });
       toast.success("Team settings saved.");
-    } catch (error) {
+    } catch {
       toast.error("Couldn't save team settings. Please try again.");
     }
   };
@@ -162,7 +162,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
             <div
               className={`border-2 rounded-lg p-4 cursor-pointer transition-all ${
                 !requiresApproval
-                  ? "border-green-500 bg-green-50"
+                  ? "border-primary-500 bg-primary-50"
                   : "border-neutral-200 hover:border-neutral-300"
               }`}
               onClick={() => setRequiresApproval(false)}
@@ -171,7 +171,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
                 <div className="flex-shrink-0">
                   <div
                     className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                      !requiresApproval ? "border-green-500 bg-green-500" : "border-neutral-400"
+                      !requiresApproval ? "border-primary-500 bg-primary-500" : "border-neutral-400"
                     }`}
                   >
                     {!requiresApproval && <div className="w-2 h-2 bg-surface rounded-full"></div>}
@@ -179,7 +179,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
                 </div>
                 <div className="ml-3 flex-1">
                   <div className="flex items-center gap-2 mb-1">
-                    <Zap className="w-4 h-4 text-green-600" />
+                    <Zap className="w-4 h-4 text-primary-600" />
                     <span className="font-semibold text-neutral-900">Instant Join</span>
                   </div>
                   <p className="text-sm text-neutral-600">

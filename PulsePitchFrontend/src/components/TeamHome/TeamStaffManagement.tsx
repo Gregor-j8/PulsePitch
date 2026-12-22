@@ -1,302 +1,212 @@
+import { useMemo, useState } from "react";
+import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
-import { useState } from "react";
-import { Card } from "../ui/Card";
-import { Button } from "../ui/Button";
-import { Select } from "../ui/Input";
-import { UserPlus, Trash2, Edit2 } from "lucide-react";
-import type { AddTeamMemberDTO, UpdateTeamMemberRoleDTO } from "../../types/dtos";
+import { Search, Trash2, UserPlus } from "lucide-react";
+import { useAddTeamMember, useRemoveTeamMember, useUpdateTeamMemberRole } from "../../hooks/useTeams";
+import { useAllUserProfile } from "../../hooks/useUserProfile";
+import { TEAM_ROLE_OPTIONS, TeamRole } from "../../constants/roles";
+import { PlayerTeamDTO, UserProfileDTO } from "../../types";
+import { isActiveMembership } from "../../utils/teamMembership";
+import { Avatar, Button, Card, ConfirmDialog, Select } from "../ui";
 
 interface TeamStaffManagementProps {
   teamId: number;
-  teamMembers: any[];
-  availableUsers: any[];
+  roster: PlayerTeamDTO[];
+  currentUserId: number;
 }
 
-export const TeamStaffManagement = ({ teamId, teamMembers, availableUsers }: TeamStaffManagementProps) => {
-  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
-  const [selectedRole, setSelectedRole] = useState<string>("Player");
-  const [editingMemberId, setEditingMemberId] = useState<number | null>(null);
-  const [newRole, setNewRole] = useState<string>("");
+const SEARCH_RESULT_LIMIT = 6;
+const ROLE_ORDER: string[] = [TeamRole.Manager, TeamRole.Coach, TeamRole.Player];
 
-  const handleAddMember = async () => {
-    if (!selectedUserId) return;
+const fullName = (person?: { firstName?: string; lastName?: string } | null) =>
+  `${person?.firstName ?? ""} ${person?.lastName ?? ""}`.trim() || "Unknown member";
 
-    const addMemberDTO: AddTeamMemberDTO = {
-      userProfileId: selectedUserId,
-      role: selectedRole
-    };
+const apiMessage = (error: unknown, fallback: string) =>
+  (isAxiosError(error) && typeof error.response?.data?.message === "string" && error.response.data.message) || fallback;
 
+export const TeamStaffManagement = ({ teamId, roster, currentUserId }: TeamStaffManagementProps) => {
+  const { data: allUsers } = useAllUserProfile();
+  const addMember = useAddTeamMember(teamId);
+  const updateRole = useUpdateTeamMemberRole(teamId);
+  const removeMember = useRemoveTeamMember(teamId);
+
+  const [search, setSearch] = useState("");
+  const [userToAdd, setUserToAdd] = useState<UserProfileDTO | null>(null);
+  const [roleToAdd, setRoleToAdd] = useState<string>(TeamRole.Player);
+  const [memberToRemove, setMemberToRemove] = useState<PlayerTeamDTO | null>(null);
+
+  const members = useMemo(
+    () =>
+      roster
+        .filter(isActiveMembership)
+        .sort(
+          (a, b) =>
+            ROLE_ORDER.indexOf(a.role || TeamRole.Player) - ROLE_ORDER.indexOf(b.role || TeamRole.Player) ||
+            fullName(a.player).localeCompare(fullName(b.player))
+        ),
+    [roster]
+  );
+
+  const searchResults = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return [];
+    const onTeam = new Set(roster.map((membership) => membership.playerId));
+    return (allUsers ?? [])
+      .filter((user) => !onTeam.has(user.id))
+      .filter((user) => `${fullName(user)} ${user.email ?? ""}`.toLowerCase().includes(term))
+      .slice(0, SEARCH_RESULT_LIMIT);
+  }, [allUsers, roster, search]);
+
+  const handleAdd = async () => {
+    if (!userToAdd) return;
     try {
-      const response = await fetch(`/api/teams/${teamId}/staff`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(addMemberDTO),
-        credentials: "include"
-      });
-
-      if (response.ok) {
-        toast.success("Member added successfully!");
-        setSelectedUserId(null);
-        setSelectedRole("Player");
-      } else {
-        toast.error("Failed to add member");
-      }
+      await addMember.mutateAsync({ userProfileId: userToAdd.id, role: roleToAdd });
+      toast.success(`${fullName(userToAdd)} added as ${roleToAdd.toLowerCase()}.`);
+      setUserToAdd(null);
+      setSearch("");
+      setRoleToAdd(TeamRole.Player);
     } catch (error) {
-      console.error("Error adding member:", error);
-      toast.error("Error adding member");
+      toast.error(apiMessage(error, `Couldn't add ${fullName(userToAdd)}.`));
     }
   };
 
-  const handleUpdateRole = async (playerTeamId: number, role: string) => {
-    const updateDTO: UpdateTeamMemberRoleDTO = {
-      newRole: role
-    };
-
+  const handleRoleChange = async (member: PlayerTeamDTO, role: string) => {
     try {
-      const response = await fetch(`/api/teams/${teamId}/staff/${playerTeamId}/role`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updateDTO),
-        credentials: "include"
-      });
-
-      if (response.ok) {
-        toast.success("Role updated successfully!");
-        setEditingMemberId(null);
-      } else {
-        toast.error("Failed to update role");
-      }
+      await updateRole.mutateAsync({ userProfileId: member.playerId, role });
+      toast.success(`${fullName(member.player)} is now a ${role.toLowerCase()}.`);
     } catch (error) {
-      console.error("Error updating role:", error);
-      toast.error("Error updating role");
+      toast.error(apiMessage(error, `Couldn't change ${fullName(member.player)}'s role.`));
     }
   };
 
-  const handleRemoveMember = async (playerTeamId: number) => {
-    if (!confirm("Are you sure you want to remove this member from the team?")) {
-      return;
-    }
-
+  const handleRemove = async () => {
+    if (!memberToRemove) return;
+    const name = fullName(memberToRemove.player);
     try {
-      const response = await fetch(`/api/teams/${teamId}/staff/${playerTeamId}`, {
-        method: "DELETE",
-        credentials: "include"
-      });
-
-      if (response.ok) {
-        toast.success("Member removed successfully!");
-      } else {
-        toast.error("Failed to remove member");
-      }
+      await removeMember.mutateAsync(memberToRemove.playerId);
+      toast.success(`${name} was removed from the team.`);
     } catch (error) {
-      console.error("Error removing member:", error);
-      toast.error("Error removing member");
+      toast.error(apiMessage(error, `Couldn't remove ${name}.`));
+    } finally {
+      setMemberToRemove(null);
     }
   };
-
-  const managers = teamMembers.filter(m => m.role === "Manager");
-  const coaches = teamMembers.filter(m => m.role === "Coach");
-  const players = teamMembers.filter(m => m.role === "Player");
 
   return (
-    <div className="space-y-6">
-      <Card className="p-6 bg-surface">
-        <h3 className="text-lg font-semibold text-neutral-900 mb-4">Add Team Member</h3>
-
-        <div className="flex gap-4">
-          <div className="flex-1">
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Select User
-            </label>
-            <Select
-              value={selectedUserId || ''}
-              onChange={(e) => setSelectedUserId(parseInt(e.target.value))}
-              options={[
-                { value: '', label: 'Select a user', disabled: true },
-                ...availableUsers.map((user: any) => ({
-                  value: user.id,
-                  label: `${user.firstName} ${user.lastName}`
-                }))
-              ]}
-            />
-          </div>
-
-          <div className="w-48">
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Role
-            </label>
-            <Select
-              value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value)}
-              options={[
-                { value: 'Player', label: 'Player' },
-                { value: 'Coach', label: 'Coach' },
-                { value: 'Manager', label: 'Manager' }
-              ]}
-            />
-          </div>
-
-          <div className="flex items-end">
-            <Button
-              variant="primary"
-              onClick={handleAddMember}
-              disabled={!selectedUserId}
-            >
-              <UserPlus className="w-4 h-4 mr-2" />
-              Add Member
-            </Button>
-          </div>
-        </div>
-      </Card>
-
-      <Card className="p-6 bg-surface">
-        <h3 className="text-lg font-semibold text-neutral-900 mb-4">Managers</h3>
-        {managers.length === 0 ? (
-          <p className="text-neutral-500 text-sm">No managers</p>
-        ) : (
-          <div className="space-y-2">
-            {managers.map((member: any) => (
-              <div key={member.id} className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg">
-                <div>
-                  <p className="font-medium text-neutral-900">
-                    {member.player.firstName} {member.player.lastName}
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+      <Card className="p-6 lg:col-span-3">
+        <h3 className="text-lg font-semibold text-neutral-900">Members and roles</h3>
+        <p className="mb-4 text-sm text-neutral-500">Managers can change settings and the roster. Coaches can edit tactics and the calendar.</p>
+        <ul className="divide-y divide-neutral-100">
+          {members.map((member) => {
+            const isSelf = member.playerId === currentUserId;
+            const isUpdating = updateRole.isPending && updateRole.variables?.userProfileId === member.playerId;
+            return (
+              <li key={member.id} className="flex items-center gap-3 py-3">
+                <Avatar firstName={member.player?.firstName} lastName={member.player?.lastName} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-neutral-900">
+                    {fullName(member.player)}
+                    {isSelf && <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-600">You</span>}
                   </p>
-                  <p className="text-sm text-neutral-600">Manager</p>
                 </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setEditingMemberId(member.id);
-                      setNewRole(member.role);
-                    }}
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => handleRemoveMember(member.id)}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+                <div className="w-32">
+                  <Select
+                    aria-label={`Role for ${fullName(member.player)}`}
+                    value={member.role || TeamRole.Player}
+                    disabled={isSelf || isUpdating}
+                    onChange={(e) => void handleRoleChange(member, e.target.value)}
+                    options={TEAM_ROLE_OPTIONS}
+                  />
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSelf}
+                  title={isSelf ? "You can't remove yourself" : "Remove from team"}
+                  aria-label={`Remove ${fullName(member.player)}`}
+                  className="text-danger-600 hover:bg-danger-50"
+                  onClick={() => setMemberToRemove(member)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
       </Card>
 
-      <Card className="p-6 bg-surface">
-        <h3 className="text-lg font-semibold text-neutral-900 mb-4">Coaches</h3>
-        {coaches.length === 0 ? (
-          <p className="text-neutral-500 text-sm">No coaches</p>
-        ) : (
-          <div className="space-y-2">
-            {coaches.map((member: any) => (
-              <div key={member.id} className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg">
-                <div>
-                  <p className="font-medium text-neutral-900">
-                    {member.player.firstName} {member.player.lastName}
-                  </p>
-                  <p className="text-sm text-neutral-600">Coach</p>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setEditingMemberId(member.id);
-                      setNewRole(member.role);
-                    }}
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => handleRemoveMember(member.id)}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <Card className="h-fit p-6 lg:col-span-2">
+        <h3 className="text-lg font-semibold text-neutral-900">Add someone</h3>
+        <p className="mb-4 text-sm text-neutral-500">Add an existing PulsePitch user straight to the team.</p>
 
-      <Card className="p-6 bg-surface">
-        <h3 className="text-lg font-semibold text-neutral-900 mb-4">Players</h3>
-        {players.length === 0 ? (
-          <p className="text-neutral-500 text-sm">No players</p>
-        ) : (
-          <div className="space-y-2">
-            {players.map((member: any) => (
-              <div key={member.id} className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg">
-                <div>
-                  <p className="font-medium text-neutral-900">
-                    {member.player.firstName} {member.player.lastName}
-                  </p>
-                  <p className="text-sm text-neutral-600">Player</p>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setEditingMemberId(member.id);
-                      setNewRole(member.role);
-                    }}
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => handleRemoveMember(member.id)}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
+        {userToAdd ? (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 rounded-lg border border-neutral-200 p-3">
+              <Avatar firstName={userToAdd.firstName} lastName={userToAdd.lastName} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium text-neutral-900">{fullName(userToAdd)}</p>
+                <p className="truncate text-xs text-neutral-500">{userToAdd.email}</p>
               </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      {editingMemberId !== null && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <Card className="p-6 w-96">
-            <h3 className="text-lg font-semibold mb-4">Update Member Role</h3>
-            <Select
-              value={newRole}
-              onChange={(e) => setNewRole(e.target.value)}
-              options={[
-                { value: 'Player', label: 'Player' },
-                { value: 'Coach', label: 'Coach' },
-                { value: 'Manager', label: 'Manager' }
-              ]}
-              className="mb-4"
-            />
-            <div className="flex gap-2">
-              <Button
-                variant="primary"
-                onClick={() => handleUpdateRole(editingMemberId, newRole)}
-              >
-                Update
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => setEditingMemberId(null)}
-              >
-                Cancel
+              <Button variant="ghost" size="sm" onClick={() => setUserToAdd(null)}>
+                Change
               </Button>
             </div>
-          </Card>
-        </div>
-      )}
+            <Select label="Role" value={roleToAdd} onChange={(e) => setRoleToAdd(e.target.value)} options={TEAM_ROLE_OPTIONS} />
+            <Button fullWidth onClick={() => void handleAdd()} loading={addMember.isPending}>
+              <UserPlus className="mr-2 h-4 w-4" />
+              Add to team
+            </Button>
+          </div>
+        ) : (
+          <>
+            <label className="relative block">
+              <span className="sr-only">Search people</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by name or email"
+                className="w-full rounded-lg border border-neutral-300 bg-surface py-2 pl-9 pr-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+              />
+            </label>
+            {search.trim() && (
+              <ul className="mt-2 divide-y divide-neutral-100 rounded-lg border border-neutral-200">
+                {searchResults.length === 0 ? (
+                  <li className="px-3 py-4 text-center text-sm text-neutral-500">No one found who isn't already on the team.</li>
+                ) : (
+                  searchResults.map((user) => (
+                    <li key={user.id}>
+                      <button
+                        type="button"
+                        onClick={() => setUserToAdd(user)}
+                        className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-neutral-50"
+                      >
+                        <Avatar firstName={user.firstName} lastName={user.lastName} size="sm" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-neutral-900">{fullName(user)}</span>
+                          <span className="block truncate text-xs text-neutral-500">{user.email}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            )}
+          </>
+        )}
+      </Card>
+
+      <ConfirmDialog
+        isOpen={!!memberToRemove}
+        onClose={() => setMemberToRemove(null)}
+        onConfirm={() => void handleRemove()}
+        title="Remove member"
+        message={`Remove ${memberToRemove ? fullName(memberToRemove.player) : ""} from the team?`}
+        confirmText="Remove"
+        isLoading={removeMember.isPending}
+      />
     </div>
   );
 };

@@ -18,3 +18,5 @@ export type { TabItem } from './Tabs';
 export { Avatar } from './Avatar';
 
 export { StatTile } from './StatTile';
+
+export { SkeletonRows } from './Skeleton';

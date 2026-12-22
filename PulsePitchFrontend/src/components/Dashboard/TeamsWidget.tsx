@@ -3,7 +3,7 @@ import { useTeams } from "../../hooks/useTeams";
 import { useGetPlayersFromTeam } from "../../hooks/usePlayerTeams";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
-import { EmptyState } from "../ui";
+import { EmptyState, SkeletonRows } from "../ui";
 import { Clock, Shield, Users } from "lucide-react";
 import { TeamMembershipDTO, UserProfileDTO } from "../../types";
 import { MembershipStatus } from "../../constants/roles";
@@ -72,7 +72,7 @@ export const TeamsWidget = ({ loggedInUser }: TeamsWidgetProps) => {
   const teamName = (teamId: number) => allTeams?.find((team) => team.id === teamId)?.name ?? `Team ${teamId}`;
 
   return (
-    <Card className="p-6 h-[500px] flex flex-col">
+    <Card className="flex h-full min-h-[280px] flex-col p-6">
       <div className="mb-6 flex justify-between items-center flex-shrink-0">
         <h2 className="text-lg font-semibold text-neutral-900">My Teams</h2>
         <Button variant="ghost" size="sm" onClick={() => navigate("/teams")}>
@@ -81,7 +81,7 @@ export const TeamsWidget = ({ loggedInUser }: TeamsWidgetProps) => {
       </div>
 
       {isLoading ? (
-        <div className="flex items-center justify-center flex-1 text-neutral-500 text-sm">Loading...</div>
+        <SkeletonRows count={3} label="Loading teams" />
       ) : memberships.length === 0 ? (
         <div className="flex-1 flex items-center justify-center">
           <EmptyState
@@ -93,7 +93,7 @@ export const TeamsWidget = ({ loggedInUser }: TeamsWidgetProps) => {
           />
         </div>
       ) : (
-        <div className="space-y-2 overflow-y-auto flex-1">
+        <div className="flex-1 space-y-2 overflow-y-auto max-h-[420px]">
           {memberships.map((membership) => (
             <TeamRow
               key={membership.id}

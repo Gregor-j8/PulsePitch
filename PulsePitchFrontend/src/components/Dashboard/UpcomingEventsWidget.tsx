@@ -55,7 +55,11 @@ export const UpcomingEventsWidget = ({ loggedInUser }: UpcomingEventsWidgetProps
         </div>
 
         {isLoading ? (
-          <p className="py-8 text-center text-sm text-neutral-500">Loading...</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7" role="status" aria-label="Loading this week">
+            {Array.from({ length: DAYS_SHOWN }, (_, index) => (
+              <div key={index} className="h-[100px] animate-pulse rounded-lg bg-neutral-100" />
+            ))}
+          </div>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
             {days.map(({ day, items: dayItems }) => (

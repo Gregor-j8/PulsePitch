@@ -3,7 +3,6 @@ import { Navigate } from "react-router-dom";
 import { Clock, Settings, UserCog } from "lucide-react";
 import { useGetPlayersFromTeam } from "../../hooks/usePlayerTeams";
 import { usePendingJoinRequests } from "../../hooks/useTeams";
-import { isActiveMembership } from "../../utils/teamMembership";
 import { useCurrentTeam } from "../../hooks/useCurrentTeam";
 import { LoadingSpinner } from "../LoadingPage";
 import { PageHeader, TabItem, Tabs } from "../ui";
@@ -14,7 +13,7 @@ import { TeamStaffManagement } from "./TeamStaffManagement";
 type SettingsSection = "general" | "staff" | "requests";
 
 export const TeamSettingsPage = () => {
-  const { teamId, team, isManager } = useCurrentTeam();
+  const { loggedInUser, teamId, team, isManager } = useCurrentTeam();
   const [activeSection, setActiveSection] = useState<SettingsSection>("general");
   const { data: pendingRequests } = usePendingJoinRequests(isManager ? teamId : undefined);
   const { data: roster } = useGetPlayersFromTeam(isManager ? teamId : undefined);
@@ -37,11 +36,7 @@ export const TeamSettingsPage = () => {
 
       {activeSection === "general" && (team ? <TeamSettings team={team} /> : <LoadingSpinner />)}
       {activeSection === "staff" && (
-        <TeamStaffManagement
-          teamId={teamId}
-          teamMembers={(roster ?? []).filter(isActiveMembership)}
-          availableUsers={[]}
-        />
+        <TeamStaffManagement teamId={teamId} roster={roster ?? []} currentUserId={loggedInUser.id} />
       )}
       {activeSection === "requests" && <PendingJoinRequests teamId={teamId} />}
     </>

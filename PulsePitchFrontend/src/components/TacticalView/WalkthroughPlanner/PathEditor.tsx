@@ -41,7 +41,7 @@ export const PathEditor = ({
             {selectedEntityType === 'ball' ? (
               <div className="flex items-center gap-3 bg-neutral-100 border border-neutral-300 rounded px-3 py-2">
                 <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded-full bg-surface border-2 border-neutral-400" />
+                  <div className="w-4 h-4 rounded-full bg-white border-2 border-neutral-400" />
                   <span className="text-sm text-neutral-800 font-medium">Ball</span>
                 </div>
                 <Button

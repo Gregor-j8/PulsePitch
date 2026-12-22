@@ -1,158 +1,249 @@
-import { useState, useCallback } from "react"
-import { useChatRooms } from "../../hooks/useChatRoom"
-import { useCreateMessage, useDeleteMessageById, useRoomMessages } from "../../hooks/useMessages"
-import { LoadingSpinner } from "../LoadingPage"
-import { toast } from "react-toastify"
-import { Plus, Trash, MessageSquare } from "lucide-react"
-import { ChooseNewMessage } from "./ChooseNewMessage"
-import { Button } from "../ui/Button"
-import { Input } from "../ui/Input"
-import { ConfirmDialog, EmptyState } from "../ui"
-import { UserProfileDTO } from "../../types"
-
-import { ChatRoomDTO } from "../../types"
+import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "react-toastify";
+import { format, isToday, isYesterday } from "date-fns";
+import { ArrowLeft, MessageSquare, Plus, Send, Trash2 } from "lucide-react";
+import { useChatRooms } from "../../hooks/useChatRoom";
+import { useCreateMessage, useDeleteMessageById, useRoomMessages } from "../../hooks/useMessages";
+import { ChatRoomDTO, MessageDTO, UserProfileDTO } from "../../types";
+import { Avatar, Button, Card, ConfirmDialog, EmptyState } from "../ui";
+import { LoadingSpinner } from "../LoadingPage";
+import { ChooseNewMessage } from "./ChooseNewMessage";
 
 interface MessagesProps {
   loggedInUser: UserProfileDTO;
 }
 
+const otherPerson = (room: ChatRoomDTO, me: UserProfileDTO) => (room.userOneId === me.id ? room.userTwo : room.userOne);
+
+const personName = (person?: UserProfileDTO) => `${person?.firstName ?? ""} ${person?.lastName ?? ""}`.trim() || "Unknown user";
+
+const dayHeading = (date: Date) => (isToday(date) ? "Today" : isYesterday(date) ? "Yesterday" : format(date, "EEEE d MMMM"));
+
 export const Messages = ({ loggedInUser }: MessagesProps) => {
-  const [selectedChat, setSelectedChat] = useState<ChatRoomDTO | null>(null)
-  const [newMessage, setNewMessage] = useState<string>('')
-  const [newMessageModal, setNewMessageModal] = useState<boolean>(false)
-  const [hoveredId, setHoveredId] = useState<number | null>(null)
-  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null)
-  const { data: useChatRoom, isLoading } = useChatRooms(loggedInUser.id)
-  const { data: messages } = useRoomMessages(selectedChat?.id)
-  const mutate = useCreateMessage()
-  const deleteMessage = useDeleteMessageById()
+  const { data: rooms, isLoading } = useChatRooms(loggedInUser.id);
+  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
+  const [showNewConversation, setShowNewConversation] = useState(false);
 
-  const handleNewMessage = useCallback((formData: ChatRoomDTO) => {
-     if (!formData || !formData.id || !loggedInUser?.id || !formData.userOne?.identityUserId || !formData.userTwo?.identityUserId || !newMessage || newMessage.trim() === "") {
-    toast.error("Missing required message data")
-    return
-  }
-    const form = {
-        chatRoomId: formData.id,
-        SenderId: loggedInUser.id,
-        ReceiverId: loggedInUser.identityUserId === formData.userOne?.identityUserId ? formData.userTwo?.id : formData.userOne?.id,
-        content: newMessage,
-        SentAt: new Date().toISOString()
-    }
-    mutate.mutate(form, {
-      onSuccess: () => {
-        setNewMessage('')
-      }
-    })
-  }, [loggedInUser, newMessage, mutate])
-  const hasConversations = useChatRoom && useChatRoom.length > 0;
+  const selectedRoom = rooms?.find((room) => room.id === selectedRoomId) ?? null;
 
-  if (isLoading) return <LoadingSpinner />
+  if (isLoading) return <LoadingSpinner label="Loading conversations..." />;
 
   return (
-    <div className="flex bg-surface rounded-lg shadow-md overflow-hidden h-[500px]">
-      {!hasConversations ? (
-        <div className="flex-1 flex items-center justify-center">
-          <EmptyState
-            icon={MessageSquare}
-            title="No Conversations Yet"
-            description="Start a new conversation by clicking the button below."
-            actionLabel="New Message"
-            onAction={() => setNewMessageModal(true)}
-          />
+    <Card className="flex h-[calc(100vh-15rem)] min-h-[480px] overflow-hidden">
+      <aside className={`${selectedRoom ? "hidden md:flex" : "flex"} w-full flex-col border-r border-neutral-200 md:w-80`}>
+        <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
+          <h2 className="font-semibold text-neutral-900">Conversations</h2>
+          <Button size="sm" variant="ghost" onClick={() => setShowNewConversation(true)} aria-label="New conversation" title="New conversation">
+            <Plus className="h-4 w-4" />
+          </Button>
         </div>
-      ) : (
-        <>
-          <div className="w-1/3 border-r p-4 overflow-y-auto">
-            <div className="flex justify-between align-middle">
-              <h2 className="text-lg font-semibold mb-4 text-neutral-700">Chats</h2>
-              <Plus className="mb-4" onClick={() => setNewMessageModal(true)}/>
-            </div>
-            {useChatRoom.map(chat => {
+        {!rooms?.length ? (
+          <div className="flex flex-1 items-center justify-center p-4">
+            <EmptyState
+              icon={MessageSquare}
+              title="No conversations yet"
+              description="Message a teammate or coach to get started."
+              actionLabel="New message"
+              onAction={() => setShowNewConversation(true)}
+            />
+          </div>
+        ) : (
+          <ul className="flex-1 overflow-y-auto p-2">
+            {rooms.map((room) => {
+              const person = otherPerson(room, loggedInUser);
+              const isSelected = room.id === selectedRoomId;
               return (
-                <button key={chat.id} onClick={() => setSelectedChat(chat)} className="block w-full text-left px-3 py-2 rounded-md mb-2 hover:bg-neutral-100 text-neutral-700">
-                  {loggedInUser.identityUserId === chat.userOne?.identityUserId ? (
-                    <div>
-                      <span>{chat.userTwo?.firstName}</span> <span>{chat.userTwo?.lastName}</span>
-                    </div>
-                  ) : (
-                    <div>
-                      <span>{chat.userOne?.firstName}</span> <span>{chat.userOne?.lastName}</span>
-                    </div>
-                  )}
-                </button>
-              )
+                <li key={room.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRoomId(room.id)}
+                    aria-current={isSelected || undefined}
+                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                      isSelected ? "bg-primary-50 text-primary-800" : "text-neutral-800 hover:bg-neutral-50"
+                    }`}
+                  >
+                    <Avatar firstName={person?.firstName} lastName={person?.lastName} size="sm" />
+                    <span className="truncate font-medium">{personName(person)}</span>
+                  </button>
+                </li>
+              );
             })}
+          </ul>
+        )}
+      </aside>
+
+      <section className={`${selectedRoom ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
+        {selectedRoom ? (
+          <Thread key={selectedRoom.id} room={selectedRoom} me={loggedInUser} onBack={() => setSelectedRoomId(null)} />
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 text-neutral-500">
+            <MessageSquare className="h-8 w-8 text-neutral-300" />
+            <p className="text-sm">Pick a conversation to read it.</p>
           </div>
-          <div className="flex-1 flex flex-col p-4 h-[500px]">
-            {selectedChat ? (
-              <>
-                <div className="w-full border-b pb-2 mb-4 text-xl font-semibold text-neutral-800">
-                  {loggedInUser.identityUserId === selectedChat.userOne?.identityUserId
-                    ? `${selectedChat.userTwo?.firstName} ${selectedChat.userTwo?.lastName}`
-                    : `${selectedChat.userOne?.firstName} ${selectedChat.userOne?.lastName}`}
-                </div>
-                <div className="flex-1 overflow-y-auto space-y-4 pr-2">
-                  {messages && messages.length > 0 ? (
-                    messages.map(message => (
-                      <div key={message.id} className="flex flex-col items-start relative mt-1"
-                        onMouseEnter={() => { if (hoveredId !== message.id) setHoveredId(message.id); }} onMouseLeave={() => { if (hoveredId !== null) setHoveredId(null); }}>
-                        <p className="text-xs text-neutral-500 mb-1">
-                          {message.sender?.firstName} {message.sender?.lastName}
-                        </p>
-                        <div className="text-sm bg-neutral-200 text-neutral-800" style={{padding: '0.5rem 0.75rem', borderRadius: '0.375rem', maxWidth: '20rem'}}>
-                          {message.content}
-                          {loggedInUser.id === message.senderId && hoveredId === message.id && (
-                            <div className="absolute -top-2 -right-2 flex gap-1 bg-surface shadow-md p-1 rounded-md">
-                              <button className="text-neutral-500 hover:text-red-600" onClick={() => setDeleteConfirmId(message.id)}>
-                                <Trash size={16} />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                    ) : (
-                      <p className="text-sm text-neutral-500 italic">No messages yet.</p>
+        )}
+      </section>
+
+      {showNewConversation && (
+        <ChooseNewMessage
+          loggedInUser={loggedInUser}
+          rooms={rooms ?? []}
+          onClose={() => setShowNewConversation(false)}
+          onOpenRoom={(roomId) => {
+            setSelectedRoomId(roomId);
+            setShowNewConversation(false);
+          }}
+        />
+      )}
+    </Card>
+  );
+};
+
+interface ThreadProps {
+  room: ChatRoomDTO;
+  me: UserProfileDTO;
+  onBack: () => void;
+}
+
+const Thread = ({ room, me, onBack }: ThreadProps) => {
+  const { data: messages, isLoading } = useRoomMessages(room.id);
+  const sendMessage = useCreateMessage();
+  const deleteMessage = useDeleteMessageById();
+  const [draft, setDraft] = useState("");
+  const [messageToDelete, setMessageToDelete] = useState<MessageDTO | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const person = otherPerson(room, me);
+
+  const groupedByDay = useMemo(() => {
+    const groups: { key: string; day: Date; items: MessageDTO[] }[] = [];
+    const sorted = [...(messages ?? [])].sort((a, b) => new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime());
+    for (const message of sorted) {
+      const sent = new Date(message.sentAt);
+      const key = format(sent, "yyyy-MM-dd");
+      const last = groups[groups.length - 1];
+      if (last?.key === key) last.items.push(message);
+      else groups.push({ key, day: sent, items: [message] });
+    }
+    return groups;
+  }, [messages]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [messages?.length]);
+
+  const submit = async (e?: FormEvent) => {
+    e?.preventDefault();
+    const content = draft.trim();
+    if (!content || !person) return;
+    try {
+      await sendMessage.mutateAsync({
+        chatRoomId: room.id,
+        senderId: me.id,
+        receiverId: person.id,
+        content,
+        sentAt: new Date().toISOString(),
+      });
+      setDraft("");
+    } catch {
+      toast.error("Message not sent. Please try again.");
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void submit();
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!messageToDelete) return;
+    try {
+      await deleteMessage.mutateAsync(messageToDelete.id);
+    } catch {
+      toast.error("Couldn't delete the message.");
+    } finally {
+      setMessageToDelete(null);
+    }
+  };
+
+  return (
+    <>
+      <header className="flex items-center gap-3 border-b border-neutral-200 px-4 py-3">
+        <button type="button" onClick={onBack} className="rounded-lg p-1 text-neutral-500 hover:bg-neutral-100 md:hidden" aria-label="Back to conversations">
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <Avatar firstName={person?.firstName} lastName={person?.lastName} size="sm" />
+        <h2 className="truncate font-semibold text-neutral-900">{personName(person)}</h2>
+      </header>
+
+      <div className="flex-1 space-y-6 overflow-y-auto px-4 py-4">
+        {isLoading ? (
+          <LoadingSpinner />
+        ) : groupedByDay.length === 0 ? (
+          <p className="py-10 text-center text-sm text-neutral-500">No messages yet. Say hello!</p>
+        ) : (
+          groupedByDay.map((group) => (
+            <div key={group.key} className="space-y-2">
+              <p className="text-center text-xs font-medium text-neutral-400">{dayHeading(group.day)}</p>
+              {group.items.map((message) => {
+                const isMine = message.senderId === me.id;
+                return (
+                  <div key={message.id} className={`group flex items-end gap-2 ${isMine ? "justify-end" : "justify-start"}`}>
+                    {isMine && (
+                      <button
+                        type="button"
+                        onClick={() => setMessageToDelete(message)}
+                        className="rounded p-1 text-neutral-400 opacity-0 hover:text-danger-600 focus:opacity-100 group-hover:opacity-100"
+                        aria-label="Delete message"
+                        title="Delete message"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     )}
-                </div>
-                <div className="pt-4 border-t flex items-center gap-2">
-                  <Input
-                    value={newMessage || ''}
-                    onChange={(e) => {setNewMessage(e.target.value)}}
-                    placeholder="Type your message..."
-                    className="flex-1"
-                  />
-                  <Button variant="primary" size="sm" onClick={() => {handleNewMessage(selectedChat)}} loading={mutate.isPending}>
-                    Send
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <div className="text-neutral-500 italic flex items-center justify-center h-full">
-                Select a chat to view messages
-              </div>
-            )}
-          </div>
-        </>
-      )}
-      {newMessageModal && (
-        <ChooseNewMessage loggedInUser={loggedInUser} setNewMessageModal={setNewMessageModal}/>
-      )}
+                    <div
+                      className={`max-w-[75%] rounded-2xl px-3.5 py-2 text-sm ${
+                        isMine ? "rounded-br-sm bg-primary-600 text-white" : "rounded-bl-sm bg-neutral-100 text-neutral-900"
+                      }`}
+                    >
+                      <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                      <p className={`mt-1 text-right text-[11px] ${isMine ? "text-white/70" : "text-neutral-500"}`}>{format(new Date(message.sentAt), "p")}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ))
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      <form onSubmit={submit} className="flex items-end gap-2 border-t border-neutral-200 p-3">
+        <label htmlFor={`draft-${room.id}`} className="sr-only">
+          Message {personName(person)}
+        </label>
+        <textarea
+          id={`draft-${room.id}`}
+          rows={1}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={`Message ${person?.firstName ?? ""}...`}
+          className="max-h-32 min-h-[42px] flex-1 resize-none rounded-lg border border-neutral-300 bg-surface px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+        />
+        <Button type="submit" loading={sendMessage.isPending} disabled={!draft.trim()} aria-label="Send">
+          <Send className="h-4 w-4" />
+        </Button>
+      </form>
+
       <ConfirmDialog
-        isOpen={!!deleteConfirmId}
-        onClose={() => setDeleteConfirmId(null)}
-        onConfirm={() => {
-          if (deleteConfirmId) {
-            deleteMessage.mutate(deleteConfirmId)
-            setDeleteConfirmId(null)
-          }
-        }}
-        title="Delete Message"
-        message="Are you sure you want to delete this message? This action cannot be undone."
+        isOpen={!!messageToDelete}
+        onClose={() => setMessageToDelete(null)}
+        onConfirm={() => void confirmDelete()}
+        title="Delete message"
+        message="Delete this message for everyone? This can't be undone."
         confirmText="Delete"
         isLoading={deleteMessage.isPending}
       />
-    </div>
-  )
-}
+    </>
+  );
+};

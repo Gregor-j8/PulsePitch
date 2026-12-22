@@ -185,8 +185,8 @@ export const AdminDashboard = () => {
 
           <Card className="p-6 bg-surface">
             <div className="flex items-center gap-4">
-              <div className="p-3 bg-green-100 rounded-lg">
-                <Shield className="w-6 h-6 text-green-600" />
+              <div className="p-3 bg-primary-50 rounded-lg">
+                <Shield className="w-6 h-6 text-primary-600" />
               </div>
               <div>
                 <p className="text-sm text-neutral-600">Total Teams</p>
@@ -197,8 +197,8 @@ export const AdminDashboard = () => {
 
           <Card className="p-6 bg-surface">
             <div className="flex items-center gap-4">
-              <div className="p-3 bg-purple-100 rounded-lg">
-                <BarChart3 className="w-6 h-6 text-purple-600" />
+              <div className="p-3 bg-purple-100 dark:bg-purple-500/15 rounded-lg">
+                <BarChart3 className="w-6 h-6 text-purple-600 dark:text-purple-300" />
               </div>
               <div>
                 <p className="text-sm text-neutral-600">Active Users (7d)</p>
@@ -290,7 +290,7 @@ export const AdminDashboard = () => {
       </Card>
 
       {selectedUser && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <Card className="p-6 w-96">
             <h3 className="text-lg font-semibold mb-4">
               Update Roles for {selectedUser.firstName} {selectedUser.lastName}

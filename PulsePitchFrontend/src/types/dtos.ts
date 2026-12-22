@@ -212,7 +212,7 @@ export interface AddTeamMemberDTO {
 }
 
 export interface UpdateTeamMemberRoleDTO {
-  newRole: string;
+  role: string;
 }
 
 export interface UpdateUserRolesDTO {

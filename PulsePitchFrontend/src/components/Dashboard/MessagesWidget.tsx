@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useChatRooms } from "../../hooks/useChatRoom";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
-import { EmptyState } from "../ui";
+import { EmptyState, SkeletonRows } from "../ui";
 import { MessageSquare } from "lucide-react";
 import { UserProfileDTO, ChatRoomDTO } from "../../types";
 
@@ -16,10 +16,9 @@ export const MessagesWidget = ({ loggedInUser }: MessagesWidgetProps) => {
 
   if (isLoading) {
     return (
-      <Card className="p-6 bg-surface h-[500px] flex flex-col">
-        <div className="flex items-center justify-center flex-1">
-          <div className="text-neutral-500 text-sm">Loading...</div>
-        </div>
+      <Card className="flex h-full min-h-[280px] flex-col p-6">
+        <h2 className="mb-6 text-lg font-semibold text-neutral-900">Messages</h2>
+        <SkeletonRows count={4} label="Loading messages" />
       </Card>
     );
   }
@@ -28,7 +27,7 @@ export const MessagesWidget = ({ loggedInUser }: MessagesWidgetProps) => {
   const recentChats = chatRooms?.slice(0, 5) || [];
 
   return (
-    <Card className="p-6 bg-surface h-[500px] flex flex-col">
+    <Card className="flex h-full min-h-[280px] flex-col p-6">
       <div className="mb-6 flex justify-between items-center flex-shrink-0">
         <h2 className="text-lg font-semibold text-neutral-900">Messages</h2>
         <Button
@@ -51,7 +50,7 @@ export const MessagesWidget = ({ loggedInUser }: MessagesWidgetProps) => {
           />
         </div>
       ) : (
-        <div className="space-y-2 overflow-y-auto flex-1">
+        <div className="flex-1 space-y-2 overflow-y-auto max-h-[420px]">
           {recentChats.map((chat: ChatRoomDTO) => {
             // Determine the other user in the conversation
             const otherUser =

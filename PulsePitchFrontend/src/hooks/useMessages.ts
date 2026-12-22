@@ -4,7 +4,7 @@ import { MessageDTO, EditMessageDTO } from '../types';
 
 export const useUserMessages = (userId?: number): UseQueryResult<MessageDTO[], Error> => {
   return useQuery({
-    queryKey: ['messages', userId],
+    queryKey: ['messages', 'user', userId],
     queryFn: () => fetchUserMessages(userId!),
     enabled: !!userId,
   });
@@ -12,7 +12,7 @@ export const useUserMessages = (userId?: number): UseQueryResult<MessageDTO[], E
 
 export const useRoomMessages = (roomId?: number): UseQueryResult<MessageDTO[], Error> => {
   return useQuery({
-    queryKey: ['messages', roomId],
+    queryKey: ['messages', 'room', roomId],
     queryFn: () => fetchMessagesByRoomId(roomId!),
     enabled: !!roomId,
     refetchInterval: 10000

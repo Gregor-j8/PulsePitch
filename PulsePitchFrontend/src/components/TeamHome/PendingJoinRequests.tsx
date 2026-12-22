@@ -20,7 +20,7 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
         response: { status },
       });
       toast.success(status === "accepted" ? "Request accepted. They're on the team!" : "Request declined.");
-    } catch (error) {
+    } catch {
       toast.error(`Couldn't ${status === "accepted" ? "accept" : "decline"} the request. Please try again.`);
     }
   };
@@ -89,7 +89,7 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
                   size="sm"
                   onClick={() => handleRespond(request.id, "rejected")}
                   disabled={respondToRequest.isPending}
-                  className="text-red-600 hover:bg-red-50"
+                  className="text-danger-600 hover:bg-danger-50"
                 >
                   <XCircle className="w-4 h-4 mr-1" />
                   Reject
