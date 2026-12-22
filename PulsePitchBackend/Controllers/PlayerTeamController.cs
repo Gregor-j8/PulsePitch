@@ -6,7 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
+using PulsePitch.Extensions;
 
 namespace PulsePitch.Controllers;
 
@@ -30,8 +30,9 @@ public class PlayerTeamController : ControllerBase
         _authService = authService;
     }
 
+
     [HttpGet]
-    [ResponseCache(Duration = 300)]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<IEnumerable<PlayerTeamDTO>>> GetAllTeams()
     {
         try
@@ -71,21 +72,15 @@ public class PlayerTeamController : ControllerBase
     {
         try
         {
-            var identityUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (identityUserId == null)
+            var userId = User.GetIdentityUserId();
+            if (userId == null)
                 return Unauthorized();
 
-            var membership = await _context.PlayerTeams.AsNoTracking().FirstOrDefaultAsync(pt => pt.Id == id);
-            if (membership == null)
-                return NotFound($"Player team {id} not found");
-
-            var callerProfileId = await _context.UserProfiles
-                .Where(up => up.IdentityUserId == identityUserId)
-                .Select(up => (int?)up.Id)
-                .FirstOrDefaultAsync();
-
-            var isRemovingSelf = callerProfileId == membership.PlayerId;
-            if (!isRemovingSelf && !await _authService.CanManageRoster(membership.TeamId, identityUserId))
+            var existing = await _context.PlayerTeams.AsNoTracking().FirstOrDefaultAsync(pt => pt.Id == id);
+            if (existing == null)
+                return NotFound();
+            var isOwnMembership = existing.PlayerId == await _authService.GetUserProfileId(userId);
+            if (!isOwnMembership && !await _authService.CanManageRoster(existing.TeamId, userId))
                 return Forbid();
 
             await _playerTeamRepo.DeletePlayerTeams(id);

@@ -57,6 +57,8 @@ export const PitchComponent = ({ formationId, canEdit }: PitchComponentProps) =>
   const playersRef = useRef(players);
   const loadedFormationRef = useRef<number | null>(null);
   const savesInFlight = useRef(0);
+  const unsavedPlayerIds = useRef<Set<number>>(new Set());
+  const lastSaveByPlayer = useRef<Map<number, Promise<unknown>>>(new Map());
   playersRef.current = players;
 
   const isMobile = containerSize.width > 0 && containerSize.width < MOBILE_BREAKPOINT;
@@ -82,23 +84,48 @@ export const PitchComponent = ({ formationId, canEdit }: PitchComponentProps) =>
     return () => observer.disconnect();
   }, [isLoading]);
 
-  const persist = useCallback(
-    async (changed: PlayersInFormationDTO[]) => {
-      if (changed.length === 0) return;
-      savesInFlight.current += 1;
-      setSaveState("saving");
-      try {
-        await Promise.all(changed.map((player) => editPlayer.mutateAsync(player)));
-        savesInFlight.current -= 1;
-        if (savesInFlight.current === 0) setSaveState("saved");
-      } catch {
-        savesInFlight.current -= 1;
-        setSaveState("error");
-        toast.error("Couldn't save the latest change. Check your connection and try again.");
-      }
+  const savePlayerInOrder = useCallback(
+    (player: PlayersInFormationDTO) => {
+      const previous = lastSaveByPlayer.current.get(player.id) ?? Promise.resolve();
+      const next = previous.catch(() => undefined).then(() => editPlayer.mutateAsync(player));
+      lastSaveByPlayer.current.set(player.id, next);
+      return next;
     },
     [editPlayer]
   );
+
+  const persist = useCallback(
+    async (changed: PlayersInFormationDTO[]) => {
+      const changedIds = new Set(changed.map((player) => player.id));
+      const previouslyFailed = playersRef.current.filter((player) => unsavedPlayerIds.current.has(player.id) && !changedIds.has(player.id));
+      const batch = [...changed, ...previouslyFailed];
+      if (batch.length === 0) return;
+
+      savesInFlight.current += 1;
+      setSaveState("saving");
+      const results = await Promise.allSettled(batch.map(savePlayerInOrder));
+      savesInFlight.current -= 1;
+
+      let anyFailed = false;
+      results.forEach((result, index) => {
+        const playerId = batch[index]?.id;
+        if (playerId === undefined) return;
+        if (result.status === "fulfilled") {
+          unsavedPlayerIds.current.delete(playerId);
+        } else {
+          unsavedPlayerIds.current.add(playerId);
+          anyFailed = true;
+        }
+      });
+
+      if (anyFailed) toast.error("Couldn't save some changes. Use Retry or try again shortly.");
+      if (unsavedPlayerIds.current.size > 0) setSaveState("error");
+      else if (savesInFlight.current === 0) setSaveState("saved");
+    },
+    [savePlayerInOrder]
+  );
+
+  const retryUnsaved = () => void persist([]);
 
   const pushHistory = useCallback((next: PlayersInFormationDTO[]) => {
     setHistory((current) => {
@@ -235,6 +262,7 @@ export const PitchComponent = ({ formationId, canEdit }: PitchComponentProps) =>
     try {
       await deletePlayer.mutateAsync(player.id);
       const remaining = playersRef.current.filter((p) => p.id !== player.id);
+      unsavedPlayerIds.current.delete(player.id);
       setPlayers(remaining);
       setHistory({ entries: [clone(remaining)], index: 0 });
       setSelectedPlayer(null);
@@ -258,7 +286,7 @@ export const PitchComponent = ({ formationId, canEdit }: PitchComponentProps) =>
           </p>
           {canEdit && (
             <div className="flex items-center gap-3">
-              <SaveIndicator state={saveState} />
+              <SaveIndicator state={saveState} onRetry={retryUnsaved} />
               <div className="flex gap-1">
                 <IconButton label="Undo (Ctrl+Z)" onClick={undo} disabled={!canUndo}>
                   <Undo2 className="h-4 w-4" />
@@ -358,12 +386,22 @@ const IconButton = ({ label, onClick, disabled, children }: { label: string; onC
   </button>
 );
 
-const SaveIndicator = ({ state }: { state: SaveState }) => {
+const SaveIndicator = ({ state, onRetry }: { state: SaveState; onRetry: () => void }) => {
   if (state === "idle") return null;
+  if (state === "error") {
+    return (
+      <span className="flex items-center gap-2 text-xs font-medium text-danger-600" aria-live="polite">
+        <AlertCircle className="h-3.5 w-3.5" />
+        Not saved
+        <button type="button" onClick={onRetry} className="rounded px-1.5 py-0.5 underline hover:bg-danger-50">
+          Retry
+        </button>
+      </span>
+    );
+  }
   const content = {
     saving: { icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />, label: "Saving...", tone: "text-neutral-500" },
     saved: { icon: <CheckCircle2 className="h-3.5 w-3.5" />, label: "Saved", tone: "text-primary-700" },
-    error: { icon: <AlertCircle className="h-3.5 w-3.5" />, label: "Not saved", tone: "text-danger-600" },
   }[state];
   return (
     <span className={`flex items-center gap-1 text-xs font-medium ${content.tone}`} aria-live="polite">

@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
-import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
 import { Search, Trash2, UserPlus } from "lucide-react";
 import { useAddTeamMember, useRemoveTeamMember, useUpdateTeamMemberRole } from "../../hooks/useTeams";
-import { useAllUserProfile } from "../../hooks/useUserProfile";
+import { MIN_USER_SEARCH_LENGTH, useUserSearch } from "../../hooks/useUserProfile";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { TEAM_ROLE_OPTIONS, TeamRole } from "../../constants/roles";
-import { PlayerTeamDTO, UserProfileDTO } from "../../types";
+import { PlayerTeamDTO } from "../../types";
+import type { UserProfileSummaryDTO } from "../../types/dtos";
+import { getFullName } from "../../utils/personName";
+import { getApiErrorMessage } from "../../utils/apiError";
 import { isActiveMembership } from "../../utils/teamMembership";
 import { Avatar, Button, Card, ConfirmDialog, Select } from "../ui";
 
@@ -16,22 +19,19 @@ interface TeamStaffManagementProps {
 }
 
 const SEARCH_RESULT_LIMIT = 6;
+const SEARCH_DEBOUNCE_MS = 250;
 const ROLE_ORDER: string[] = [TeamRole.Manager, TeamRole.Coach, TeamRole.Player];
 
-const fullName = (person?: { firstName?: string; lastName?: string } | null) =>
-  `${person?.firstName ?? ""} ${person?.lastName ?? ""}`.trim() || "Unknown member";
+const fullName = (person?: { firstName?: string; lastName?: string } | null) => getFullName(person, "Unknown member");
 
-const apiMessage = (error: unknown, fallback: string) =>
-  (isAxiosError(error) && typeof error.response?.data?.message === "string" && error.response.data.message) || fallback;
 
 export const TeamStaffManagement = ({ teamId, roster, currentUserId }: TeamStaffManagementProps) => {
-  const { data: allUsers } = useAllUserProfile();
   const addMember = useAddTeamMember(teamId);
   const updateRole = useUpdateTeamMemberRole(teamId);
   const removeMember = useRemoveTeamMember(teamId);
 
   const [search, setSearch] = useState("");
-  const [userToAdd, setUserToAdd] = useState<UserProfileDTO | null>(null);
+  const [userToAdd, setUserToAdd] = useState<UserProfileSummaryDTO | null>(null);
   const [roleToAdd, setRoleToAdd] = useState<string>(TeamRole.Player);
   const [memberToRemove, setMemberToRemove] = useState<PlayerTeamDTO | null>(null);
 
@@ -47,15 +47,13 @@ export const TeamStaffManagement = ({ teamId, roster, currentUserId }: TeamStaff
     [roster]
   );
 
+  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
+  const { data: matches, isFetching: isSearching } = useUserSearch(debouncedSearch);
   const searchResults = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return [];
     const onTeam = new Set(roster.map((membership) => membership.playerId));
-    return (allUsers ?? [])
-      .filter((user) => !onTeam.has(user.id))
-      .filter((user) => `${fullName(user)} ${user.email ?? ""}`.toLowerCase().includes(term))
-      .slice(0, SEARCH_RESULT_LIMIT);
-  }, [allUsers, roster, search]);
+    return (matches ?? []).filter((user) => !onTeam.has(user.id)).slice(0, SEARCH_RESULT_LIMIT);
+  }, [matches, roster]);
+  const searchTooShort = search.trim().length < MIN_USER_SEARCH_LENGTH;
 
   const handleAdd = async () => {
     if (!userToAdd) return;
@@ -66,7 +64,7 @@ export const TeamStaffManagement = ({ teamId, roster, currentUserId }: TeamStaff
       setSearch("");
       setRoleToAdd(TeamRole.Player);
     } catch (error) {
-      toast.error(apiMessage(error, `Couldn't add ${fullName(userToAdd)}.`));
+      toast.error(getApiErrorMessage(error, `Couldn't add ${fullName(userToAdd)}.`));
     }
   };
 
@@ -75,7 +73,7 @@ export const TeamStaffManagement = ({ teamId, roster, currentUserId }: TeamStaff
       await updateRole.mutateAsync({ userProfileId: member.playerId, role });
       toast.success(`${fullName(member.player)} is now a ${role.toLowerCase()}.`);
     } catch (error) {
-      toast.error(apiMessage(error, `Couldn't change ${fullName(member.player)}'s role.`));
+      toast.error(getApiErrorMessage(error, `Couldn't change ${fullName(member.player)}'s role.`));
     }
   };
 
@@ -86,7 +84,7 @@ export const TeamStaffManagement = ({ teamId, roster, currentUserId }: TeamStaff
       await removeMember.mutateAsync(memberToRemove.playerId);
       toast.success(`${name} was removed from the team.`);
     } catch (error) {
-      toast.error(apiMessage(error, `Couldn't remove ${name}.`));
+      toast.error(getApiErrorMessage(error, `Couldn't remove ${name}.`));
     } finally {
       setMemberToRemove(null);
     }
@@ -138,7 +136,7 @@ export const TeamStaffManagement = ({ teamId, roster, currentUserId }: TeamStaff
 
       <Card className="h-fit p-6 lg:col-span-2">
         <h3 className="text-lg font-semibold text-neutral-900">Add someone</h3>
-        <p className="mb-4 text-sm text-neutral-500">Add an existing PulsePitch user straight to the team.</p>
+        <p className="mb-4 text-sm text-neutral-500">Find an existing PulsePitch user by name and add them to the team.</p>
 
         {userToAdd ? (
           <div className="space-y-4">
@@ -146,7 +144,6 @@ export const TeamStaffManagement = ({ teamId, roster, currentUserId }: TeamStaff
               <Avatar firstName={userToAdd.firstName} lastName={userToAdd.lastName} size="sm" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-neutral-900">{fullName(userToAdd)}</p>
-                <p className="truncate text-xs text-neutral-500">{userToAdd.email}</p>
               </div>
               <Button variant="ghost" size="sm" onClick={() => setUserToAdd(null)}>
                 Change
@@ -167,13 +164,17 @@ export const TeamStaffManagement = ({ teamId, roster, currentUserId }: TeamStaff
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name or email"
+                placeholder="Search by name"
                 className="w-full rounded-lg border border-neutral-300 bg-surface py-2 pl-9 pr-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30"
               />
             </label>
             {search.trim() && (
               <ul className="mt-2 divide-y divide-neutral-100 rounded-lg border border-neutral-200">
-                {searchResults.length === 0 ? (
+                {searchTooShort ? (
+                  <li className="px-3 py-4 text-center text-sm text-neutral-500">Type at least {MIN_USER_SEARCH_LENGTH} letters.</li>
+                ) : isSearching && searchResults.length === 0 ? (
+                  <li className="px-3 py-4 text-center text-sm text-neutral-500">Searching...</li>
+                ) : searchResults.length === 0 ? (
                   <li className="px-3 py-4 text-center text-sm text-neutral-500">No one found who isn't already on the team.</li>
                 ) : (
                   searchResults.map((user) => (
@@ -184,10 +185,7 @@ export const TeamStaffManagement = ({ teamId, roster, currentUserId }: TeamStaff
                         className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-neutral-50"
                       >
                         <Avatar firstName={user.firstName} lastName={user.lastName} size="sm" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium text-neutral-900">{fullName(user)}</span>
-                          <span className="block truncate text-xs text-neutral-500">{user.email}</span>
-                        </span>
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-neutral-900">{fullName(user)}</span>
                       </button>
                     </li>
                   ))

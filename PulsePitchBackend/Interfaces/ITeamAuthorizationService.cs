@@ -10,6 +10,8 @@ namespace PulsePitch.Interfaces
         Task<bool> CanManageRoster(int teamId, string identityUserId);
         Task<bool> CanManageFormations(int teamId, string identityUserId);
         Task<bool> CanManageDrills(int teamId, string identityUserId);
+        Task<bool> CanManageSchedule(int teamId, string identityUserId);
+        Task<int?> GetUserProfileId(string identityUserId);
         Task<string?> GetUserRoleForTeam(int teamId, string identityUserId);
         Task<bool> IsAdmin(string identityUserId);
     }

@@ -1,8 +1,9 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { SegmentedControl, SegmentedOption } from "../ui";
 
 export type CalendarView = "month" | "week" | "agenda";
 
-const VIEW_OPTIONS: { key: CalendarView; label: string }[] = [
+const VIEW_OPTIONS: SegmentedOption<CalendarView>[] = [
   { key: "month", label: "Month" },
   { key: "week", label: "Week" },
   { key: "agenda", label: "Agenda" },
@@ -41,21 +42,6 @@ export const CalendarToolbar = ({ title, view, onViewChange, onPrevious, onNext,
       </h2>
     </div>
 
-    <div role="radiogroup" aria-label="Calendar view" className="flex gap-1 rounded-lg bg-neutral-100 p-1">
-      {VIEW_OPTIONS.map(({ key, label }) => (
-        <button
-          key={key}
-          type="button"
-          role="radio"
-          aria-checked={view === key}
-          onClick={() => onViewChange(key)}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-            view === key ? "bg-surface text-neutral-900 shadow-sm" : "text-neutral-600 hover:text-neutral-900"
-          }`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl options={VIEW_OPTIONS} value={view} onChange={onViewChange} ariaLabel="Calendar view" />
   </div>
 );

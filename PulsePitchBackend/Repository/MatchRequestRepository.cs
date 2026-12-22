@@ -69,19 +69,23 @@ namespace PulsePitch.Repository
             var editMatch = await _context.TeamGames.FirstOrDefaultAsync(t => existingMatchRequest.AwayTeamId == t.AwayTeamId
             && existingMatchRequest.HomeTeamId == t.HomeTeamId
             && existingMatchRequest.ProposedDate == t.Start);
-            if (response == null || existingMatchRequest == null && editMatch != null)
+            if (response == null || existingMatchRequest == null)
             {
                 return null;
             }
-            existingMatchRequest.Status = response.Status;
             if (response.Status == "accepted")
             {
+                if (editMatch == null)
+                {
+                    return null;
+                }
                 editMatch.OnCalendar = true;
             }
-            else
+            else if (editMatch != null)
             {
                 _context.Remove(editMatch);
             }
+            existingMatchRequest.Status = response.Status;
             await _context.SaveChangesAsync();
             return existingMatchRequest;
         }

@@ -141,6 +141,9 @@ public class AdminController : ControllerBase
         {
             var teams = await _teamRepo.GetAllTeams();
             var teamDtos = _mapper.Map<List<TeamDTO>>(teams);
+            var joinCodeByTeamId = teams.ToDictionary(team => team.Id, team => team.JoinCode);
+            foreach (var teamDto in teamDtos)
+                teamDto.JoinCode = joinCodeByTeamId.GetValueOrDefault(teamDto.Id);
             return Ok(teamDtos);
         }
         catch (Exception ex)

@@ -8,6 +8,7 @@ import { ChatRoomDTO, MessageDTO, UserProfileDTO } from "../../types";
 import { Avatar, Button, Card, ConfirmDialog, EmptyState } from "../ui";
 import { LoadingSpinner } from "../LoadingPage";
 import { ChooseNewMessage } from "./ChooseNewMessage";
+import { getFullName } from "../../utils/personName";
 
 interface MessagesProps {
   loggedInUser: UserProfileDTO;
@@ -15,7 +16,7 @@ interface MessagesProps {
 
 const otherPerson = (room: ChatRoomDTO, me: UserProfileDTO) => (room.userOneId === me.id ? room.userTwo : room.userOne);
 
-const personName = (person?: UserProfileDTO) => `${person?.firstName ?? ""} ${person?.lastName ?? ""}`.trim() || "Unknown user";
+const personName = (person?: UserProfileDTO) => getFullName(person);
 
 const dayHeading = (date: Date) => (isToday(date) ? "Today" : isYesterday(date) ? "Yesterday" : format(date, "EEEE d MMMM"));
 

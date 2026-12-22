@@ -1,5 +1,6 @@
 import { MembershipStatus, TeamRole } from "../constants/roles";
 import { TeamMembershipDTO, UserProfileDTO } from "../types";
+import { readStorage, writeStorage } from "./storage";
 
 export const getAllMemberships = (user: UserProfileDTO | null | undefined): TeamMembershipDTO[] =>
   user?.teams ?? [];
@@ -21,12 +22,12 @@ export const isTeamManager = (role: string | undefined): boolean => role === Tea
 const LAST_TEAM_STORAGE_KEY = "pulsepitch.lastTeamId";
 
 export const rememberTeam = (teamId: number): void => {
-  localStorage.setItem(LAST_TEAM_STORAGE_KEY, String(teamId));
+  writeStorage(LAST_TEAM_STORAGE_KEY, String(teamId));
 };
 
 export const getPreferredTeamId = (user: UserProfileDTO | null | undefined): number | undefined => {
   const activeMemberships = getActiveMemberships(user);
-  const storedTeamId = Number(localStorage.getItem(LAST_TEAM_STORAGE_KEY));
+  const storedTeamId = Number(readStorage(LAST_TEAM_STORAGE_KEY));
   return (
     activeMemberships.find((membership) => membership.teamId === storedTeamId)?.teamId ??
     activeMemberships[0]?.teamId

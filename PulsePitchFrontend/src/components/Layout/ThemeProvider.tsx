@@ -1,10 +1,11 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { ResolvedTheme, THEME_STORAGE_KEY, ThemeContext, ThemePreference } from "../../hooks/useTheme";
+import { readStorage, writeStorage } from "../../utils/storage";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 const readStoredPreference = (): ThemePreference => {
-  const stored = localStorage.getItem(THEME_STORAGE_KEY);
+  const stored = readStorage(THEME_STORAGE_KEY);
   return stored === "light" || stored === "dark" ? stored : "system";
 };
 
@@ -31,8 +32,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
       preference,
       resolvedTheme,
       setPreference: (next: ThemePreference) => {
-        if (next === "system") localStorage.removeItem(THEME_STORAGE_KEY);
-        else localStorage.setItem(THEME_STORAGE_KEY, next);
+        writeStorage(THEME_STORAGE_KEY, next === "system" ? null : next);
         setPreferenceState(next);
       },
     }),

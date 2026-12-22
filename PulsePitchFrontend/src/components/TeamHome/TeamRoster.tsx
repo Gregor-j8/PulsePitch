@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { Settings, Trash2, Users } from "lucide-react";
-import { useDeletePlayerTeam, useGetPlayersFromTeam } from "../../hooks/usePlayerTeams";
+import { useGetPlayersFromTeam } from "../../hooks/usePlayerTeams";
+import { useRemoveTeamMember } from "../../hooks/useTeams";
 import { TeamRole } from "../../constants/roles";
 import { PlayerTeamDTO } from "../../types";
 import { isActiveMembership } from "../../utils/teamMembership";
+import { getFullName } from "../../utils/personName";
 import { useCurrentTeam } from "../../hooks/useCurrentTeam";
 import { LoadingSpinner } from "../LoadingPage";
 import { Avatar, Button, Card, ConfirmDialog, EmptyState, PageHeader } from "../ui";
@@ -16,14 +18,13 @@ const ROSTER_GROUPS = [
   { role: TeamRole.Player, title: "Players" },
 ];
 
-const memberName = (member: PlayerTeamDTO) =>
-  `${member.player?.firstName ?? ""} ${member.player?.lastName ?? ""}`.trim() || "Unknown member";
+const memberName = (member: PlayerTeamDTO) => getFullName(member.player, "Unknown member");
 
 export const TeamRoster = () => {
   const navigate = useNavigate();
-  const { teamId, team, isManager } = useCurrentTeam();
+  const { loggedInUser, teamId, team, isManager } = useCurrentTeam();
   const { data: roster, isLoading } = useGetPlayersFromTeam(teamId);
-  const removeMember = useDeletePlayerTeam();
+  const removeMember = useRemoveTeamMember(teamId);
   const [memberToRemove, setMemberToRemove] = useState<PlayerTeamDTO | null>(null);
 
   const activeMembers = (roster ?? []).filter(isActiveMembership);
@@ -35,7 +36,7 @@ export const TeamRoster = () => {
   const confirmRemove = () => {
     if (!memberToRemove) return;
     const name = memberName(memberToRemove);
-    removeMember.mutate(memberToRemove.id, {
+    removeMember.mutate(memberToRemove.playerId, {
       onSuccess: () => toast.success(`${name} was removed from the team.`),
       onError: () => toast.error(`Couldn't remove ${name}. Please try again.`),
     });
@@ -83,7 +84,7 @@ export const TeamRoster = () => {
                 </h2>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {group.members.map((member) => {
-                    const isRemovingThisMember = removeMember.isPending && removeMember.variables === member.id;
+                    const isRemovingThisMember = removeMember.isPending && removeMember.variables === member.playerId;
                     return (
                       <Card key={member.id} className="flex items-center gap-3 p-4">
                         <Avatar firstName={member.player?.firstName} lastName={member.player?.lastName} />
@@ -96,7 +97,7 @@ export const TeamRoster = () => {
                           </Link>
                           <p className="text-xs text-neutral-500">{member.role || TeamRole.Player}</p>
                         </div>
-                        {isManager && (
+                        {isManager && member.playerId !== loggedInUser.id && (
                           <Button
                             variant="ghost"
                             size="sm"

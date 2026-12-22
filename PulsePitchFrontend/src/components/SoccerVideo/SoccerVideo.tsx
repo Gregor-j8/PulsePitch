@@ -43,7 +43,8 @@ export default function VideoUploader() {
 
   const chooseFile = (chosen: File | undefined) => {
     if (!chosen) return;
-    if (!chosen.type.startsWith("video/")) {
+    const browserKnowsType = chosen.type !== "";
+    if (browserKnowsType && !chosen.type.startsWith("video/")) {
       fail("That file isn't a video. Choose an .mp4, .mov or similar.");
       return;
     }

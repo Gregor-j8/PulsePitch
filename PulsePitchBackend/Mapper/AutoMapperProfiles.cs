@@ -14,7 +14,8 @@ public class AutoMapperProfiles : Profile
         CreateMap<PlayerTeam, PlayerTeamDTO>().ReverseMap();
         CreateMap<PlayerTeam, GetTeamsByPlayerIdDTO>().ReverseMap();
         CreateMap<PlayerTeam, PendingJoinRequestDTO>().ReverseMap();
-        CreateMap<Team, TeamDTO>().ReverseMap();
+        CreateMap<Team, TeamDTO>().ForMember(dto => dto.JoinCode, options => options.Ignore());
+        CreateMap<TeamDTO, Team>();
         CreateMap<Team, EditTeamDTO>().ReverseMap();
         CreateMap<Team, PublicTeamSearchDTO>().ReverseMap();
         CreateMap<TeamEvent, TeamEventDTO>().ReverseMap();
