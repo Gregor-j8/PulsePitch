@@ -2,16 +2,22 @@ import { useQuery, useMutation, useQueryClient, UseQueryResult, UseMutationResul
 import {getEvents, fetchTeamEvents, fetchTeamEventById, createTeamEvent, editTeamEvent, deleteTeamEvent} from '../managers/EventsManager';
 import { TeamEventDTO, EventsDTO } from '../types';
 
+export const teamEventKeys = {
+  all: ['teamEvents'] as const,
+  forUser: (userId: number) => ['teamEvents', 'user', userId] as const,
+  detail: (eventId?: number) => ['teamEvents', 'detail', eventId] as const,
+};
+
 export const useTeamEvents = (id: number): UseQueryResult<TeamEventDTO[], Error> => {
   return useQuery({
-    queryKey: ['event', id],
+    queryKey: teamEventKeys.forUser(id),
     queryFn: () => fetchTeamEvents(id),
   });
 };
 
 export const useTeamEvent = (id?: number): UseQueryResult<TeamEventDTO, Error> => {
   return useQuery({
-    queryKey: ['event', id],
+    queryKey: teamEventKeys.detail(id),
     queryFn: () => fetchTeamEventById(id!),
     enabled: !!id
   });
@@ -23,7 +29,7 @@ export const useCreateTeamEvent = (): UseMutationResult<TeamEventDTO, Error, Par
   return useMutation({
     mutationFn: createTeamEvent,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['event'] });
+      queryClient.invalidateQueries({ queryKey: teamEventKeys.all });
     },
   });
 };
@@ -38,9 +44,8 @@ export const useEditTeamEvent = (): UseMutationResult<TeamEventDTO, Error, EditT
 
   return useMutation({
     mutationFn: ({ id, data }: EditTeamEventVariables) => editTeamEvent(id, data),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['event'] });
-      queryClient.invalidateQueries({ queryKey: ['event', variables.id] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: teamEventKeys.all });
     },
   });
 };
@@ -51,7 +56,7 @@ export const useDeleteTeamEvent = (): UseMutationResult<void, Error, number> => 
   return useMutation({
     mutationFn: deleteTeamEvent,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['event'] });
+      queryClient.invalidateQueries({ queryKey: teamEventKeys.all });
     }
   });
 };

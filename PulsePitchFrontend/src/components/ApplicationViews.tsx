@@ -53,7 +53,7 @@ export default function ApplicationViews({ loggedInUser, setLoggedInUser, refres
           path="calendar"
           element={
             <AuthorizedRoute loggedInUser={loggedInUser} roles={PLAYER_OR_COACH}>
-              <MyCalendar loggedInUser={loggedInUser} refreshLoggedInUser={refreshLoggedInUser} />
+              <MyCalendar loggedInUser={loggedInUser} />
             </AuthorizedRoute>
           }
         />

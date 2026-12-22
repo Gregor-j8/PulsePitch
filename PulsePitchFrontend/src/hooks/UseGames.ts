@@ -2,9 +2,15 @@ import { useQuery, useMutation, useQueryClient, UseQueryResult, UseMutationResul
 import { createTeamGame, deleteTeamGame, editTeamGame, fetchTeamGameByTeamId, fetchTeamGamesById } from '../managers/GamesManager';
 import { TeamGameDTO } from '../types';
 
+export const teamGameKeys = {
+  all: ['teamGames'] as const,
+  forTeams: (teamIds: number[]) => ['teamGames', 'teams', teamIds] as const,
+  detail: (gameId?: number) => ['teamGames', 'detail', gameId] as const,
+};
+
 export const useTeamGames = (home: boolean, teamIds: number[]): UseQueryResult<TeamGameDTO[], Error> => {
   return useQuery({
-    queryKey: ['teamgame', teamIds],
+    queryKey: teamGameKeys.forTeams(teamIds),
     queryFn: () => fetchTeamGameByTeamId(home, teamIds),
     enabled: teamIds.length > 0,
   });
@@ -12,7 +18,7 @@ export const useTeamGames = (home: boolean, teamIds: number[]): UseQueryResult<T
 
 export const useTeamGame = (id?: number): UseQueryResult<TeamGameDTO, Error> => {
   return useQuery({
-    queryKey: ['teamgame', id],
+    queryKey: teamGameKeys.detail(id),
     queryFn: () => fetchTeamGamesById(id!),
     enabled: !!id
   });
@@ -24,7 +30,7 @@ export const useCreateTeamGame = (): UseMutationResult<TeamGameDTO, Error, Parti
   return useMutation({
     mutationFn: createTeamGame,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['teamgame'] });
+      queryClient.invalidateQueries({ queryKey: teamGameKeys.all });
     },
   });
 };
@@ -39,9 +45,8 @@ export const useEditTeamGame = (): UseMutationResult<TeamGameDTO, Error, EditTea
 
   return useMutation({
     mutationFn: ({ id, data }: EditTeamGameVariables) => editTeamGame(id, data),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['teamgame'] });
-      queryClient.invalidateQueries({ queryKey: ['teamgame', variables.id] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: teamGameKeys.all });
     },
   });
 };
@@ -52,7 +57,7 @@ export const useDeleteTeamGame = (): UseMutationResult<void, Error, number> => {
   return useMutation({
     mutationFn: deleteTeamGame,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['teamgame'] });
+      queryClient.invalidateQueries({ queryKey: teamGameKeys.all });
     }
   });
 };
