@@ -6,7 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
+using PulsePitch.Extensions;
 
 namespace PulsePitch.Controllers;
 
@@ -23,6 +23,7 @@ public class UserProfileController : ControllerBase
 
     private const int MinSearchLength = 2;
     private const int MaxSearchResults = 10;
+    private const string LikeEscape = @"\";
 
     public UserProfileController(PulsePitchDbContext context, IUserProfileRepository UserProfileRepo, IMapper mapper, ILogger<UserProfileController> logger, ITeamAuthorizationService authService)
     {
@@ -33,11 +34,10 @@ public class UserProfileController : ControllerBase
         _authService = authService;
     }
 
-    private string CurrentIdentityUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
     private async Task<bool> IsSelfOrAdmin(int profileId)
     {
-        var userId = CurrentIdentityUserId;
+        var userId = User.GetIdentityUserId();
         if (userId == null) return false;
         return await _authService.GetUserProfileId(userId) == profileId || await _authService.IsAdmin(userId);
     }
@@ -51,10 +51,11 @@ public class UserProfileController : ControllerBase
             if (term.Length < MinSearchLength)
                 return Ok(new List<UserProfileSummaryDTO>());
 
-            var pattern = $"%{term}%";
+            var escapedTerm = term.Replace(LikeEscape, LikeEscape + LikeEscape).Replace("%", LikeEscape + "%").Replace("_", LikeEscape + "_");
+            var pattern = $"%{escapedTerm}%";
             var matches = await _context.UserProfiles
                 .AsNoTracking()
-                .Where(up => EF.Functions.ILike(up.FirstName + " " + up.LastName, pattern))
+                .Where(up => EF.Functions.ILike(up.FirstName + " " + up.LastName, pattern, LikeEscape))
                 .OrderBy(up => up.FirstName).ThenBy(up => up.LastName)
                 .Take(MaxSearchResults)
                 .Select(up => new UserProfileSummaryDTO { Id = up.Id, FirstName = up.FirstName, LastName = up.LastName })

@@ -6,7 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
+using PulsePitch.Extensions;
 
 namespace PulsePitch.Controllers;
 
@@ -32,7 +32,6 @@ public class EventController : ControllerBase
         _authService = authService;
     }
 
-    private string CurrentIdentityUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
     [HttpGet("user/{userId}")]
     public async Task<ActionResult<IEnumerable<TeamEventDTO>>> GetAllTeamsEvent(int userId)
@@ -82,7 +81,7 @@ public class EventController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
             if (!await _authService.CanManageSchedule(teamDTO.TeamId, userId))
@@ -107,7 +106,7 @@ public class EventController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 
@@ -116,7 +115,9 @@ public class EventController : ControllerBase
                 return NotFound();
             if (!await _authService.CanManageSchedule(existing.TeamId, userId))
                 return Forbid();
-            var movesToAnotherTeam = teamEventDTO.TeamId != 0 && teamEventDTO.TeamId != existing.TeamId;
+            if (teamEventDTO.TeamId == 0)
+                return BadRequest(new { message = "teamId is required" });
+            var movesToAnotherTeam = teamEventDTO.TeamId != existing.TeamId;
             if (movesToAnotherTeam && !await _authService.CanManageSchedule(teamEventDTO.TeamId, userId))
                 return Forbid();
 
@@ -136,7 +137,7 @@ public class EventController : ControllerBase
     {
         try
         {
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 

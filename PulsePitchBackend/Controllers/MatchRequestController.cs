@@ -6,7 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
+using PulsePitch.Extensions;
 
 namespace PulsePitch.Controllers;
 
@@ -30,7 +30,6 @@ public class MatchRequestController : ControllerBase
         _logger = logger;
     }
 
-    private string CurrentIdentityUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
     private Task<int?> FindTeamManagerProfileId(int teamId) =>
         _context.PlayerTeams
@@ -82,7 +81,7 @@ public class MatchRequestController : ControllerBase
                 return BadRequest("Match request data is required");
             }
 
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
             if (!await _authService.CanManageSchedule(matchRequest.HomeTeamId, userId))
@@ -145,7 +144,7 @@ public class MatchRequestController : ControllerBase
                 return BadRequest("Match request data is required");
             }
 
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
             var existing = await _context.MatchRequest.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
@@ -174,8 +173,10 @@ public class MatchRequestController : ControllerBase
             {
                 return BadRequest("Response data is required");
             }
+            if (response.Status != "accepted" && response.Status != "rejected")
+                return BadRequest(new { message = "Status must be \"accepted\" or \"rejected\"." });
 
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
             var existing = await _context.MatchRequest.AsNoTracking().FirstOrDefaultAsync(m => m.Id == matchid);
@@ -183,8 +184,13 @@ public class MatchRequestController : ControllerBase
                 return NotFound();
             if (!await _authService.CanManageSchedule(existing.AwayTeamId, userId))
                 return Forbid();
+            var isStillPending = string.IsNullOrEmpty(existing.Status) || existing.Status == "pending";
+            if (!isStillPending)
+                return Conflict(new { message = $"This request was already {existing.Status}." });
 
             var matchRequests = await _MatchRequestRepo.ResponseMatchRequest(matchid, response);
+            if (matchRequests == null)
+                return Conflict(new { message = "The match for this request no longer exists, so it can't be accepted." });
             var matchRequestsDtos = _mapper.Map<MatchRequestDTO>(matchRequests);
             return Ok(matchRequestsDtos);
         }
@@ -200,7 +206,7 @@ public class MatchRequestController : ControllerBase
     {
         try
         {
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
             var existing = await _context.MatchRequest.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);

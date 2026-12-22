@@ -6,7 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
+using PulsePitch.Extensions;
 
 namespace PulsePitch.Controllers;
 
@@ -30,7 +30,6 @@ public class TeamGameController : ControllerBase
         _authService = authService;
     }
 
-    private string CurrentIdentityUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
     private async Task<bool> CanManageEitherTeam(int homeTeamId, int awayTeamId, string identityUserId) =>
         await _authService.CanManageSchedule(homeTeamId, identityUserId) ||
@@ -79,13 +78,15 @@ public class TeamGameController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
             if (!await _authService.CanManageSchedule(teamDTO.HomeTeamId, userId))
                 return Forbid();
 
             TeamGame teamGame = _mapper.Map<TeamGame>(teamDTO);
+            teamGame.Id = 0;
+            teamGame.OnCalendar = false;
             await _TeamGameRepo.CreateTeamGame(teamGame);
             return Ok();
         }
@@ -104,7 +105,7 @@ public class TeamGameController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 
@@ -113,12 +114,10 @@ public class TeamGameController : ControllerBase
                 return NotFound();
             if (!await CanManageEitherTeam(existing.HomeTeamId, existing.AwayTeamId, userId))
                 return Forbid();
-            var changesTeams = (teamGame.HomeTeamId != 0 && teamGame.HomeTeamId != existing.HomeTeamId) ||
-                               (teamGame.AwayTeamId != 0 && teamGame.AwayTeamId != existing.AwayTeamId);
-            if (changesTeams && !await CanManageEitherTeam(teamGame.HomeTeamId, teamGame.AwayTeamId, userId))
-                return Forbid();
 
             TeamGame tg = _mapper.Map<TeamGame>(teamGame);
+            tg.HomeTeamId = existing.HomeTeamId;
+            tg.AwayTeamId = existing.AwayTeamId;
             await _TeamGameRepo.UpdateTeamGame(id, tg);
             return Ok();
         }
@@ -134,7 +133,7 @@ public class TeamGameController : ControllerBase
     {
         try
         {
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 

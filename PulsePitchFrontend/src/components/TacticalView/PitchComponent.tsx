@@ -58,6 +58,7 @@ export const PitchComponent = ({ formationId, canEdit }: PitchComponentProps) =>
   const loadedFormationRef = useRef<number | null>(null);
   const savesInFlight = useRef(0);
   const unsavedPlayerIds = useRef<Set<number>>(new Set());
+  const lastSaveByPlayer = useRef<Map<number, Promise<unknown>>>(new Map());
   playersRef.current = players;
 
   const isMobile = containerSize.width > 0 && containerSize.width < MOBILE_BREAKPOINT;
@@ -83,6 +84,16 @@ export const PitchComponent = ({ formationId, canEdit }: PitchComponentProps) =>
     return () => observer.disconnect();
   }, [isLoading]);
 
+  const savePlayerInOrder = useCallback(
+    (player: PlayersInFormationDTO) => {
+      const previous = lastSaveByPlayer.current.get(player.id) ?? Promise.resolve();
+      const next = previous.catch(() => undefined).then(() => editPlayer.mutateAsync(player));
+      lastSaveByPlayer.current.set(player.id, next);
+      return next;
+    },
+    [editPlayer]
+  );
+
   const persist = useCallback(
     async (changed: PlayersInFormationDTO[]) => {
       const changedIds = new Set(changed.map((player) => player.id));
@@ -92,7 +103,7 @@ export const PitchComponent = ({ formationId, canEdit }: PitchComponentProps) =>
 
       savesInFlight.current += 1;
       setSaveState("saving");
-      const results = await Promise.allSettled(batch.map((player) => editPlayer.mutateAsync(player)));
+      const results = await Promise.allSettled(batch.map(savePlayerInOrder));
       savesInFlight.current -= 1;
 
       let anyFailed = false;
@@ -111,7 +122,7 @@ export const PitchComponent = ({ formationId, canEdit }: PitchComponentProps) =>
       if (unsavedPlayerIds.current.size > 0) setSaveState("error");
       else if (savesInFlight.current === 0) setSaveState("saved");
     },
-    [editPlayer]
+    [savePlayerInOrder]
   );
 
   const retryUnsaved = () => void persist([]);

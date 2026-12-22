@@ -6,7 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
+using PulsePitch.Extensions;
 
 namespace PulsePitch.Controllers;
 
@@ -30,9 +30,9 @@ public class PlayerTeamController : ControllerBase
         _authService = authService;
     }
 
-    private string CurrentIdentityUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<IEnumerable<PlayerTeamDTO>>> GetAllTeams()
     {
         try
@@ -75,7 +75,7 @@ public class PlayerTeamController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
             if (!await _authService.CanManageRoster(payerTeamDTO.TeamId, userId))
@@ -100,7 +100,7 @@ public class PlayerTeamController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 
@@ -109,7 +109,9 @@ public class PlayerTeamController : ControllerBase
                 return NotFound();
             if (!await _authService.CanManageRoster(existing.TeamId, userId))
                 return Forbid();
-            var movesToAnotherTeam = PlayerteamDTO.TeamId != 0 && PlayerteamDTO.TeamId != existing.TeamId;
+            if (PlayerteamDTO.TeamId == 0)
+                return BadRequest(new { message = "teamId is required" });
+            var movesToAnotherTeam = PlayerteamDTO.TeamId != existing.TeamId;
             if (movesToAnotherTeam && !await _authService.CanManageRoster(PlayerteamDTO.TeamId, userId))
                 return Forbid();
 
@@ -129,7 +131,7 @@ public class PlayerTeamController : ControllerBase
     {
         try
         {
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 

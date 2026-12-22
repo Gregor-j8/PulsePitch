@@ -6,6 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using System.Security.Claims;
+using PulsePitch.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 
@@ -36,13 +37,41 @@ public class TeamController : ControllerBase
         _authService = authService;
     }
 
+    private async Task<HashSet<int>> TeamIdsCallerCanSeeJoinCodesFor(string identityUserId)
+    {
+        if (await _authService.IsAdmin(identityUserId))
+            return null;
+        var profileId = await _authService.GetUserProfileId(identityUserId);
+        var managedTeamIds = await _context.PlayerTeams
+            .AsNoTracking()
+            .Where(pt => pt.PlayerId == profileId && pt.Role == "Manager" && (pt.Status == null || pt.Status == "accepted"))
+            .Select(pt => pt.TeamId)
+            .ToListAsync();
+        return managedTeamIds.ToHashSet();
+    }
+
+    private static void RevealJoinCodes(IEnumerable<TeamDTO> teamDtos, IEnumerable<Team> teams, HashSet<int> visibleTeamIds)
+    {
+        var joinCodeByTeamId = teams.ToDictionary(team => team.Id, team => team.JoinCode);
+        foreach (var teamDto in teamDtos)
+        {
+            var mayView = visibleTeamIds == null || visibleTeamIds.Contains(teamDto.Id);
+            teamDto.JoinCode = mayView ? joinCodeByTeamId.GetValueOrDefault(teamDto.Id) : null;
+        }
+    }
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<TeamDTO>>> GetAllTeams()
     {
         try
         {
+            var userId = User.GetIdentityUserId();
+            if (userId == null)
+                return Unauthorized();
+
             var teams = await _teamRepo.GetAllTeams();
             var teamDtos = _mapper.Map<List<TeamDTO>>(teams);
+            RevealJoinCodes(teamDtos, teams, await TeamIdsCallerCanSeeJoinCodesFor(userId));
             return Ok(teamDtos);
         }
         catch (Exception ex)
@@ -57,11 +86,16 @@ public class TeamController : ControllerBase
     {
         try
         {
+            var userId = User.GetIdentityUserId();
+            if (userId == null)
+                return Unauthorized();
+
             var team = await _teamRepo.GetByIdTeams(id);
             if (team == null)
                 return NotFound($"Team {id} not found");
 
             var teamDto = _mapper.Map<TeamDTO>(team);
+            RevealJoinCodes(new[] { teamDto }, new[] { team }, await TeamIdsCallerCanSeeJoinCodesFor(userId));
             return Ok(teamDto);
         }
         catch (Exception ex)
@@ -117,6 +151,12 @@ public class TeamController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
+            var userId = User.GetIdentityUserId();
+            if (userId == null)
+                return Unauthorized();
+            if (!await _authService.CanManageRoster(id, userId))
+                return Forbid();
+
             Team team = _mapper.Map<Team>(teamDTO);
             await _teamRepo.UpdateTeams(id, team);
             return Ok();
@@ -133,6 +173,12 @@ public class TeamController : ControllerBase
     {
         try
         {
+            var userId = User.GetIdentityUserId();
+            if (userId == null)
+                return Unauthorized();
+            if (!await _authService.CanManageRoster(id, userId))
+                return Forbid();
+
             await _teamRepo.DeleteTeams(id);
             return NoContent();
         }

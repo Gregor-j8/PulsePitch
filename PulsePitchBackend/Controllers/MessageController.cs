@@ -6,7 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
+using PulsePitch.Extensions;
 
 namespace PulsePitch.Controllers;
 
@@ -30,7 +30,6 @@ public class MessageController : ControllerBase
         _authService = authService;
     }
 
-    private string CurrentIdentityUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
     [HttpGet("{userid}")]
     public async Task<ActionResult<IEnumerable<MessageDTO>>> GetMessagesByUserId(int userid)
@@ -111,7 +110,7 @@ public class MessageController : ControllerBase
     {
         try
         {
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 
@@ -137,7 +136,7 @@ public class MessageController : ControllerBase
     {
         try
         {
-            var userId = CurrentIdentityUserId;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 
