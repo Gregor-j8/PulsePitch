@@ -81,7 +81,7 @@ export const Sidebar = ({ loggedInUser, isOpen, onClose, onLogout }: SidebarProp
     ? [
         { to: teamBase, label: "Overview", icon: Shield, end: true },
         { to: `${teamBase}/roster`, label: "Roster", icon: Users },
-        ...(isCoach ? [{ to: `${teamBase}/tactics`, label: "Tactics", icon: ClipboardList }] : []),
+        { to: `${teamBase}/tactics`, label: "Tactics", icon: ClipboardList },
         ...(isTeamManager(selectedTeamRole) ? [{ to: `${teamBase}/settings`, label: "Settings", icon: Settings }] : []),
       ]
     : [];

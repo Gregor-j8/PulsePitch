@@ -1,83 +1,72 @@
-import { useState } from "react";
-import { useCreateFormations } from "../../hooks/useFormation"
-import { useTeams } from "../../hooks/useTeams";
+import { FormEvent, useState } from "react";
 import { toast } from "react-toastify";
-import { Modal, ModalBody, ModalFooter } from "../ui/Modal"
-import { Button } from "../ui/Button"
-import { Input, Select } from "../ui/Input"
-import { UserProfileDTO } from "../../types/dtos"
-import { FORMATION_TEMPLATE_OPTIONS } from "../../constants/formationTemplates"
-import { getAllMemberships, isTeamStaff } from "../../utils/teamMembership";
+import { useCreateFormations } from "../../hooks/useFormation";
+import { FORMATION_TEMPLATE_OPTIONS } from "../../constants/formationTemplates";
+import { Button, Input, Modal, ModalBody, ModalFooter, Select, Textarea } from "../ui";
 
 interface CreateFormationModalProps {
-  loggedInUser: UserProfileDTO;
-  setCreateFormationModal: (value: boolean) => void;
-  setFormationModal: (value: boolean) => void;
-  setFormationId: (value: number | null) => void;
+  teamId: number;
+  onClose: () => void;
+  onCreated: (formationId: number) => void;
 }
 
-export const CreateFormationModal = ({ loggedInUser, setCreateFormationModal, setFormationModal, setFormationId}: CreateFormationModalProps) => {
-  const {mutate} = useCreateFormations()
-  const { data: teamNames } = useTeams()
-  const [formation, setFormation] = useState<{ description: string; name: string; teamId: string; template: string }>({ description: "", name: "", teamId: "", template: "4-4-2" });
-  const handleSubmit = () => {
-    if (!formation.description && !formation.name && formation.teamId !== "0") return toast.error("no valid entries")
+const DEFAULT_TEMPLATE = "4-4-2";
 
-    const userTeam = getAllMemberships(loggedInUser).find((membership) => membership.teamId === parseInt(formation.teamId))
-    if (!userTeam || !isTeamStaff(userTeam.role)) {
-      return toast.error("You don't have permission to create formations for this team")
+export const CreateFormationModal = ({ teamId, onClose, onCreated }: CreateFormationModalProps) => {
+  const createFormation = useCreateFormations();
+  const [name, setName] = useState("");
+  const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
+  const [description, setDescription] = useState("");
+  const [nameError, setNameError] = useState<string>();
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setNameError("Give the formation a name");
+      return;
     }
+    try {
+      const created = await createFormation.mutateAsync({ name: name.trim(), description: description.trim(), template, teamId });
+      toast.success(`${created.name} created.`);
+      onClose();
+      onCreated(created.id);
+    } catch {
+      toast.error("Couldn't create the formation. Please try again.");
+    }
+  };
 
-    mutate({ ...formation, teamId: parseInt(formation.teamId), template: formation.template } as any, {
-        onSuccess: (newFormation: any) => {
-        setFormationId(newFormation.id)
-        setFormation({ description: "", name: "", teamId: "", template: "4-4-2" })
-        setCreateFormationModal(false)
-    }})
-  }
   return (
-    <Modal isOpen={true} onClose={() => {setCreateFormationModal(false); setFormationModal(true)}} title="Create New Formation" size="md">
-      <ModalBody>
-        <Input
-          label="Description"
-          value={formation.description}
-          onChange={(e) => setFormation({ ...formation, description: e.target.value })}
-          className="mb-2"
-        />
-        <Input
-          label="Formation Name"
-          value={formation.name}
-          onChange={(e) => setFormation({ ...formation, name: e.target.value })}
-          className="mb-2"
-        />
-        <Select
-          label="Formation Template"
-          value={formation.template}
-          onChange={(e) => setFormation({ ...formation, template: e.target.value })}
-          options={FORMATION_TEMPLATE_OPTIONS}
-          className="mb-2"
-        />
-        <Select
-          label="Team"
-          value={formation.teamId}
-          onChange={(e) => setFormation({ ...formation, teamId: e.target.value })}
-          options={[
-            { value: "", label: "Choose a team" },
-            ...getAllMemberships(loggedInUser).map((membership) => ({
-              value: membership.teamId,
-              label: teamNames?.find(t => t.id === membership.teamId)?.name ?? "Unknown Team"
-            }))
-          ]}
-        />
-      </ModalBody>
-      <ModalFooter>
-        <Button variant="ghost" onClick={() => {setCreateFormationModal(false); setFormationModal(true)}}>
-          Cancel
-        </Button>
-        <Button variant="primary" onClick={handleSubmit}>
-          Create
-        </Button>
-      </ModalFooter>
+    <Modal isOpen onClose={onClose} title="New formation" size="sm">
+      <form onSubmit={handleSubmit} noValidate>
+        <ModalBody className="space-y-4">
+          <Input
+            label="Name"
+            placeholder="e.g. Saturday starting XI"
+            value={name}
+            error={nameError}
+            onChange={(e) => {
+              setName(e.target.value);
+              setNameError(undefined);
+            }}
+          />
+          <Select
+            label="Start from"
+            value={template}
+            onChange={(e) => setTemplate(e.target.value)}
+            options={FORMATION_TEMPLATE_OPTIONS}
+            helperText="Players are placed for you; drag them to adjust."
+          />
+          <Textarea label="Notes (optional)" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </ModalBody>
+        <ModalFooter>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={createFormation.isPending}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={createFormation.isPending}>
+            Create formation
+          </Button>
+        </ModalFooter>
+      </form>
     </Modal>
-  )
-}
+  );
+};

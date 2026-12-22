@@ -13,7 +13,7 @@ interface AppShellProps {
 
 export const AppShell = ({ loggedInUser, setLoggedInUser }: AppShellProps) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const isFullWidthPage = useMatch("/teams/:teamId/tactics") !== null;
+  const isFullWidthPage = useMatch("/teams/:teamId/tactics/:formationId") !== null;
   const queryClient = useQueryClient();
 
   const handleLogout = async () => {

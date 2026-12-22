@@ -6,6 +6,7 @@ import VideoUploader from "./SoccerVideo/SoccerVideo";
 import MyCalendar from "./Calendar/Calendar";
 import { Profile } from "./Profile/Profile";
 import { TacticalView } from "./TacticalView/TacticalView";
+import { FormationEditorPage } from "./TacticalView/FormationEditorPage";
 import { Inbox } from "./Inbox/Inbox";
 import { Dashboard } from "./Dashboard";
 import { FindTeam } from "./Teams/FindTeam";
@@ -78,14 +79,8 @@ export default function ApplicationViews({ loggedInUser, setLoggedInUser, refres
         >
           <Route index element={<TeamOverview />} />
           <Route path="roster" element={<TeamRoster />} />
-          <Route
-            path="tactics"
-            element={
-              <AuthorizedRoute loggedInUser={loggedInUser} roles={[AppRole.Coach]}>
-                <TacticalView />
-              </AuthorizedRoute>
-            }
-          />
+          <Route path="tactics" element={<TacticalView />} />
+          <Route path="tactics/:formationId" element={<FormationEditorPage />} />
           <Route path="settings" element={<TeamSettingsPage />} />
         </Route>
 

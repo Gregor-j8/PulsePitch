@@ -6,7 +6,7 @@ import { usePendingJoinRequests } from "../../hooks/useTeams";
 import { useTeamEvents } from "../../hooks/useEvents";
 import { useTeamGames } from "../../hooks/UseGames";
 import { useMyActivity } from "../../hooks/useActivity";
-import { AppRole, TeamRole } from "../../constants/roles";
+import { TeamRole } from "../../constants/roles";
 import { isActiveMembership, isTeamStaff } from "../../utils/teamMembership";
 import { useCurrentTeam } from "../../hooks/useCurrentTeam";
 import { ActivityRow } from "../Dashboard/ActivityWidget";
@@ -35,7 +35,6 @@ export const TeamOverview = () => {
   const activeMembers = (roster ?? []).filter(isActiveMembership);
   const playerCount = activeMembers.filter((m) => (m.role || TeamRole.Player) === TeamRole.Player).length;
   const staffCount = activeMembers.filter((m) => isTeamStaff(m.role)).length;
-  const canOpenTactics = loggedInUser.roles.includes(AppRole.Coach);
 
   const now = new Date();
   const upcoming: UpcomingItem[] = [
@@ -68,12 +67,10 @@ export const TeamOverview = () => {
               <Users className="mr-2 h-4 w-4" />
               Roster
             </Button>
-            {canOpenTactics && (
-              <Button size="sm" onClick={() => navigate(`/teams/${teamId}/tactics`)}>
-                <ClipboardList className="mr-2 h-4 w-4" />
-                Tactics
-              </Button>
-            )}
+            <Button size="sm" onClick={() => navigate(`/teams/${teamId}/tactics`)}>
+              <ClipboardList className="mr-2 h-4 w-4" />
+              Tactics
+            </Button>
           </>
         }
       />
