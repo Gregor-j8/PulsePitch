@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
 import { usePendingJoinRequests, useRespondToJoinRequest } from "../../hooks/useTeams";
@@ -18,15 +19,15 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
         playerTeamId,
         response: { status },
       });
-      alert(`Request ${status}!`);
-    } catch (error) {
-      alert(`${error}Failed to ${status === "accepted" ? "accept" : "reject"} request. Please try again.`);
+      toast.success(status === "accepted" ? "Request accepted. They're on the team!" : "Request declined.");
+    } catch {
+      toast.error(`Couldn't ${status === "accepted" ? "accept" : "decline"} the request. Please try again.`);
     }
   };
 
   if (isLoading) {
     return (
-      <Card className="p-6 bg-white">
+      <Card className="p-6 bg-surface">
         <div className="flex items-center justify-center py-8">
           <div className="text-neutral-500 text-sm">Loading requests...</div>
         </div>
@@ -36,7 +37,7 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
 
   if (!requests || requests.length === 0) {
     return (
-      <Card className="p-6 bg-white">
+      <Card className="p-6 bg-surface">
         <div className="flex flex-col items-center justify-center py-12 text-center">
           <div className="w-16 h-16 mb-4 rounded-full bg-neutral-100 flex items-center justify-center">
             <Clock className="w-8 h-8 text-neutral-400" />
@@ -52,18 +53,18 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
     <div className="space-y-4">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-2xl font-bold text-neutral-900">Pending Join Requests</h2>
-        <span className="px-3 py-1 text-sm font-medium rounded-full bg-blue-100 text-blue-700">
+        <span className="px-3 py-1 text-sm font-medium rounded-full bg-primary-100 text-primary-700">
           {requests.length} {requests.length === 1 ? 'request' : 'requests'}
         </span>
       </div>
 
       <div className="space-y-3">
         {requests.map((request) => (
-          <Card key={request.id} className="p-4 bg-white hover:shadow-md transition-shadow">
+          <Card key={request.id} className="p-4 bg-surface hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
-                  <UserCircle className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 rounded-full bg-primary-100 flex items-center justify-center">
+                  <UserCircle className="w-6 h-6 text-primary-600" />
                 </div>
 
                 <div>
@@ -88,7 +89,7 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
                   size="sm"
                   onClick={() => handleRespond(request.id, "rejected")}
                   disabled={respondToRequest.isPending}
-                  className="text-red-600 hover:bg-red-50"
+                  className="text-danger-600 hover:bg-danger-50"
                 >
                   <XCircle className="w-4 h-4 mr-1" />
                   Reject

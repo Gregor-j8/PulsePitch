@@ -1,18 +1,37 @@
 
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  /* Primary Colors (Blue) */
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
+  --color-primary-50: #ecfdf5;
+  --color-primary-100: #d1fae5;
+  --color-primary-200: #a7f3d0;
+  --color-primary-300: #6ee7b7;
+  --color-primary-400: #34d399;
+  --color-primary-500: #10b981;
+  --color-primary-600: #059669;
+  --color-primary-700: #047857;
+  --color-primary-800: #065f46;
+  --color-primary-900: #064e3b;
+
+  --color-accent-50: #fffbeb;
+  --color-accent-100: #fef3c7;
+  --color-accent-200: #fde68a;
+  --color-accent-300: #fcd34d;
+  --color-accent-400: #fbbf24;
+  --color-accent-500: #f59e0b;
+  --color-accent-600: #d97706;
+  --color-accent-700: #b45309;
+
+  --color-page: #f9fafb;
+  --color-surface: #ffffff;
+
+  --color-sidebar: #0f172a;
+  --color-sidebar-hover: #1e293b;
+  --color-sidebar-border: #1e293b;
+  --color-sidebar-text: #cbd5e1;
+  --color-sidebar-muted: #64748b;
 
   /* Success Colors (Green) */
   --color-success-50: #f0fdf4;
@@ -62,7 +81,8 @@
   --color-neutral-800: #1f2937;
   --color-neutral-900: #111827;
 
-  --spacing-navbar: 4rem; /* 64px - Fixed navbar height */
+  --spacing-sidebar: 16rem;
+  --spacing-topbar: 3.5rem;
 
   --radius-sm: 0.25rem; /* 4px */
   --radius-md: 0.5rem; /* 8px */
@@ -92,16 +112,20 @@
 
 
 @layer utilities {
-  .navbar-offset {
-    padding-top: var(--spacing-navbar);
-  }
-
   .focus-ring {
     @apply focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2;
   }
 
   .interactive-hover {
     @apply transition-all duration-200 hover:shadow-lg;
+  }
+
+  .pitch-stripes {
+    background-image: repeating-linear-gradient(
+      90deg,
+      #047857 0 48px,
+      #065f46 48px 96px
+    );
   }
 
   .text-balance {
@@ -114,7 +138,49 @@
 }
 
 body {
-  @apply bg-neutral-50 text-neutral-900;
+  @apply bg-page text-neutral-900;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-page: #0b1220;
+  --color-surface: #131c2e;
+
+  --color-neutral-50: #1a2436;
+  --color-neutral-100: #222d41;
+  --color-neutral-200: #2c384d;
+  --color-neutral-300: #3d4a61;
+  --color-neutral-400: #64748b;
+  --color-neutral-500: #8a97aa;
+  --color-neutral-600: #a6b1c2;
+  --color-neutral-700: #c5cedb;
+  --color-neutral-800: #dde3ec;
+  --color-neutral-900: #f1f5f9;
+
+  --color-primary-50: #0d2a22;
+  --color-primary-100: #10392d;
+  --color-primary-200: #14533f;
+  --color-primary-700: #34d399;
+  --color-primary-800: #6ee7b7;
+  --color-primary-900: #a7f3d0;
+
+  --color-accent-50: #2a1f08;
+  --color-accent-100: #3d2c0b;
+  --color-accent-200: #5c4210;
+  --color-accent-700: #fbbf24;
+
+  --color-danger-50: #2d1416;
+  --color-danger-100: #431a1d;
+  --color-danger-200: #5f1f23;
+  --color-danger-800: #fca5a5;
+  --color-danger-900: #fecaca;
+
+  --color-success-50: #0f2a1a;
+  --color-success-100: #143822;
+
+  --color-warning-50: #2a2308;
+  --color-warning-100: #3b310b;
 }
 
 ::-webkit-scrollbar {
@@ -132,4 +198,74 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-neutral-400;
+}
+
+.fc {
+  --fc-border-color: var(--color-neutral-200);
+  --fc-page-bg-color: var(--color-surface);
+  --fc-neutral-bg-color: var(--color-neutral-50);
+  --fc-today-bg-color: color-mix(in srgb, var(--color-primary-50) 70%, transparent);
+  --fc-highlight-color: color-mix(in srgb, var(--color-primary-400) 20%, transparent);
+  --fc-now-indicator-color: var(--color-danger-500);
+  font-family: inherit;
+}
+
+.fc .fc-col-header-cell-cushion {
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-neutral-500);
+}
+
+.fc .fc-daygrid-day-frame {
+  min-height: 6.5rem;
+}
+
+.fc .fc-daygrid-day-number {
+  margin: 0.25rem;
+  min-width: 1.75rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 9999px;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-neutral-700);
+}
+
+.fc .fc-day-today .fc-daygrid-day-number {
+  background-color: var(--color-primary-600);
+  color: #ffffff;
+}
+
+.fc .fc-daygrid-day.fc-day-other .fc-daygrid-day-number {
+  color: var(--color-neutral-400);
+}
+
+.fc .fc-event {
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.fc .fc-event:hover {
+  filter: brightness(0.92);
+}
+
+.fc .fc-more-link {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-primary-700);
+}
+
+.fc .fc-timegrid-slot-label-cushion,
+.fc .fc-timegrid-axis-cushion {
+  font-size: 0.75rem;
+  color: var(--color-neutral-500);
+}
+
+.fc .fc-daygrid-body,
+.fc .fc-timegrid-body {
+  cursor: cell;
 }

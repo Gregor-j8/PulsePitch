@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient, UseQueryResult, UseMutationResult } from '@tanstack/react-query';
-import { fetchTeams, fetchTeamById, createTeam, editTeam, deleteTeam, JoinTeam, fetchPublicTeams, searchPublicTeams, requestJoinTeam, fetchPendingJoinRequests, respondToJoinRequest } from '../managers/TeamManagers';
+import { fetchTeams, fetchTeamById, createTeam, editTeam, deleteTeam, JoinTeam, fetchPublicTeams, searchPublicTeams, requestJoinTeam, fetchPendingJoinRequests, respondToJoinRequest, addTeamMember, updateTeamMemberRole, removeTeamMember } from '../managers/TeamManagers';
 import { TeamDTO, JoinTeamDTO, EditTeamDTO, PublicTeamSearchDTO, JoinRequestDTO, JoinRequestResponseDTO, PendingJoinRequestDTO } from '../types';
+import type { AddTeamMemberDTO } from '../types/dtos';
 
 export const useTeams = (): UseQueryResult<TeamDTO[], Error> => {
   return useQuery({
@@ -114,6 +115,41 @@ export const useRespondToJoinRequest = (): UseMutationResult<
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['teams'] });
       queryClient.invalidateQueries({ queryKey: ['playerteams'] });
+      queryClient.invalidateQueries({ queryKey: ['playerTeam'] });
     },
+  });
+};
+
+const invalidateRoster = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['playerTeam'] });
+  queryClient.invalidateQueries({ queryKey: ['teams'] });
+};
+
+export const useAddTeamMember = (teamId: number): UseMutationResult<void, Error, AddTeamMemberDTO> => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (member: AddTeamMemberDTO) => addTeamMember(teamId, member),
+    onSuccess: () => invalidateRoster(queryClient),
+  });
+};
+
+interface UpdateTeamMemberRoleVariables {
+  userProfileId: number;
+  role: string;
+}
+
+export const useUpdateTeamMemberRole = (teamId: number): UseMutationResult<void, Error, UpdateTeamMemberRoleVariables> => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userProfileId, role }: UpdateTeamMemberRoleVariables) => updateTeamMemberRole(teamId, userProfileId, { role }),
+    onSuccess: () => invalidateRoster(queryClient),
+  });
+};
+
+export const useRemoveTeamMember = (teamId: number): UseMutationResult<void, Error, number> => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userProfileId: number) => removeTeamMember(teamId, userProfileId),
+    onSuccess: () => invalidateRoster(queryClient),
   });
 };

@@ -4,17 +4,20 @@ import { Button } from "../ui/Button";
 import { UserProfileDTO, PublicTeamSearchDTO } from "../../types";
 import { useRequestJoinTeam } from "../../hooks/useTeams";
 import { Users, UserCheck, AlertCircle } from "lucide-react";
+import { toast } from "react-toastify";
 
 interface JoinTeamConfirmModalProps {
   team: PublicTeamSearchDTO;
   loggedInUser: UserProfileDTO;
   onClose: () => void;
+  onJoined: () => Promise<void> | void;
 }
 
 export const JoinTeamConfirmModal = ({
   team,
   loggedInUser,
   onClose,
+  onJoined,
 }: JoinTeamConfirmModalProps) => {
   const [error, setError] = useState<string>("");
   const requestJoinTeam = useRequestJoinTeam();
@@ -28,10 +31,11 @@ export const JoinTeamConfirmModal = ({
       });
 
       if (result.status === "pending") {
-        alert("Join request sent! The coach will review your request.");
+        toast.info(`Request sent to ${team.name}. A manager will review it.`);
       } else {
-        alert("Successfully joined the team!");
+        toast.success(`You joined ${team.name}!`);
       }
+      await onJoined();
       onClose();
     } catch (err: any) {
       setError(err.response?.data?.message || "Failed to join team. Please try again.");
@@ -40,7 +44,7 @@ export const JoinTeamConfirmModal = ({
 
   return (
     <Modal isOpen={true} onClose={onClose} title="Join Team">
-      <div className="space-y-6">
+      <div className="space-y-6 p-6">
         <div className="bg-neutral-50 rounded-lg p-4">
           <h3 className="text-lg font-semibold text-neutral-900 mb-3">{team.name}</h3>
 
@@ -65,10 +69,10 @@ export const JoinTeamConfirmModal = ({
           </div>
         </div>
 
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+        <div className="bg-primary-50 border border-primary-200 rounded-lg p-4">
           <div className="flex items-start">
-            <AlertCircle className="w-5 h-5 text-blue-600 mr-2 mt-0.5 flex-shrink-0" />
-            <div className="text-sm text-blue-900">
+            <AlertCircle className="w-5 h-5 text-primary-600 mr-2 mt-0.5 flex-shrink-0" />
+            <div className="text-sm text-primary-900">
               {team.requiresApproval ? (
                 <p>
                   <strong>Approval Required:</strong> Your request will be sent to the coach for approval.
@@ -84,8 +88,8 @@ export const JoinTeamConfirmModal = ({
         </div>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-            <p className="text-sm text-red-900">{error}</p>
+          <div className="bg-danger-50 border border-danger-200 rounded-lg p-4">
+            <p className="text-sm text-danger-900">{error}</p>
           </div>
         )}
 
@@ -100,11 +104,9 @@ export const JoinTeamConfirmModal = ({
           <Button
             variant="primary"
             onClick={handleJoin}
-            disabled={requestJoinTeam.isPending}
+            loading={requestJoinTeam.isPending}
           >
-            {requestJoinTeam.isPending
-              ? "Joining..."
-              : team.requiresApproval
+            {team.requiresApproval
               ? "Request to Join"
               : "Join Team"}
           </Button>

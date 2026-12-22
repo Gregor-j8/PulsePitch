@@ -1,423 +1,374 @@
-import { useCallback, useEffect, useRef, useState } from "react"
-import { useImmer } from "use-immer"
-import { useEditPlayersInFormations, usePlayersByFormationId } from "../../hooks/usePlayersInFormation"
-import {EditPlayerModal} from "./EditPlayerModal"
-import { EditFormationModal } from "./EditFormationModal"
-import { Button } from "../ui/Button"
-import { PlayersInFormationDTO } from "../../types/dtos"
-import { Field } from "./Field"
-import { EnhancedPlayer } from "./EnhancedPlayer"
-import { SoccerBall } from "./SoccerBall"
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useImmer } from "use-immer";
+import { toast } from "react-toastify";
+import { CheckCircle2, Loader2, Redo2, Undo2, AlertCircle } from "lucide-react";
+import { useDeletePlayersInFormations, useEditPlayersInFormations, usePlayersByFormationId } from "../../hooks/usePlayersInFormation";
+import { PlayersInFormationDTO } from "../../types/dtos";
+import { Card } from "../ui";
+import { LoadingSpinner } from "../LoadingPage";
+import { EditPlayerModal } from "./EditPlayerModal";
+import { EnhancedPlayer } from "./EnhancedPlayer";
+import { Field } from "./Field";
+import { SoccerBall } from "./SoccerBall";
 
 interface PitchComponentProps {
-  formationId: number | null;
-  setFormationId: (value: number | null) => void;
-  setFormationModal: (value: boolean) => void;
-  setCreateFormationModal: (value: boolean) => void;
-  canManageFormations: boolean;
+  formationId: number;
+  canEdit: boolean;
 }
 
-export const PitchComponent = ({ formationId, setFormationId, setFormationModal, setCreateFormationModal, canManageFormations }: PitchComponentProps) => {
-  const [selectedPlayer, setSelectedPlayer] = useState<PlayersInFormationDTO | null>(null)
-  const [editFormationModal, setEditFormationModal] = useState<boolean>(false)
-  const [ball, setBall] = useState<{ x: number; y: number }>({ x: 500, y: 350 })
-  const [players, setPlayers] = useImmer<PlayersInFormationDTO[]>([])
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768)
-  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
+type SaveState = "idle" | "saving" | "saved" | "error";
 
-  const [history, setHistory] = useState<PlayersInFormationDTO[][]>([])
-  const [historyIndex, setHistoryIndex] = useState(-1)
-  const { data: Players } = usePlayersByFormationId(formationId ?? 0)
-  const mutation = useEditPlayersInFormations()
-  const ballRef = useRef<HTMLDivElement | null>(null)
-  const draggedBallRef = useRef<boolean | null>(null)
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const playerRefs = useRef<{ [key: number]: HTMLDivElement }>({})
-  const draggedPlayerRef = useRef<{ id: number; x?: number; y?: number } | null>(null)
+interface HistoryState {
+  entries: PlayersInFormationDTO[][];
+  index: number;
+}
 
-  const REFERENCE_WIDTH = 1000
-  const REFERENCE_HEIGHT = 700
+const REFERENCE_WIDTH = 1000;
+const REFERENCE_HEIGHT = 700;
+const MAX_HISTORY = 50;
+const DRAG_THRESHOLD_PX = 3;
+const MOBILE_BREAKPOINT = 768;
 
-  const scaleCoordinate = useCallback((coord: number, refSize: number, actualSize: number) => {
-    if (!actualSize || actualSize === 0) return coord
-    return (coord / refSize) * actualSize
-  }, [])
+const clone = (players: PlayersInFormationDTO[]) => players.map((player) => ({ ...player }));
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
-  const unscaleCoordinate = useCallback((coord: number, refSize: number, actualSize: number) => {
-    if (!actualSize || actualSize === 0) return coord
-    return (coord / actualSize) * refSize
-  }, [])
+const samePlayer = (a: PlayersInFormationDTO, b: PlayersInFormationDTO) =>
+  a.x === b.x && a.y === b.y && a.name === b.name && a.role === b.role && a.color === b.color && a.note === b.note;
+
+const jerseyColorFor = (player: PlayersInFormationDTO) => player.color || (player.positionId > 11 ? "#FF0000" : "#0000FF");
+
+const isTypingTarget = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
+export const PitchComponent = ({ formationId, canEdit }: PitchComponentProps) => {
+  const { data: serverPlayers, isLoading } = usePlayersByFormationId(formationId);
+  const editPlayer = useEditPlayersInFormations();
+  const deletePlayer = useDeletePlayersInFormations();
+
+  const [players, setPlayers] = useImmer<PlayersInFormationDTO[]>([]);
+  const [history, setHistory] = useState<HistoryState>({ entries: [], index: -1 });
+  const [selectedPlayer, setSelectedPlayer] = useState<PlayersInFormationDTO | null>(null);
+  const [ball, setBall] = useState({ x: REFERENCE_WIDTH / 2, y: REFERENCE_HEIGHT / 2 });
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const playerRefs = useRef<Record<number, HTMLDivElement>>({});
+  const playersRef = useRef(players);
+  const loadedFormationRef = useRef<number | null>(null);
+  const savesInFlight = useRef(0);
+  playersRef.current = players;
+
+  const isMobile = containerSize.width > 0 && containerSize.width < MOBILE_BREAKPOINT;
+  const toScreenX = (x: number) => (containerSize.width ? (x / REFERENCE_WIDTH) * containerSize.width : x);
+  const toScreenY = (y: number) => (containerSize.height ? (y / REFERENCE_HEIGHT) * containerSize.height : y);
+  const toReferenceX = useCallback((x: number) => (containerSize.width ? (x / containerSize.width) * REFERENCE_WIDTH : x), [containerSize.width]);
+  const toReferenceY = useCallback((y: number) => (containerSize.height ? (y / containerSize.height) * REFERENCE_HEIGHT : y), [containerSize.height]);
 
   useEffect(() => {
-    if (Players) {
-      setPlayers(Players)
-      setHistory([JSON.parse(JSON.stringify(Players))])
-      setHistoryIndex(0)
-    }
-  }, [Players, setPlayers])
+    if (!serverPlayers || loadedFormationRef.current === formationId) return;
+    loadedFormationRef.current = formationId;
+    setPlayers(clone(serverPlayers));
+    setHistory({ entries: [clone(serverPlayers)], index: 0 });
+  }, [serverPlayers, formationId, setPlayers]);
 
   useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768)
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect()
-        setContainerSize({ width: rect.width, height: rect.height })
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setContainerSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [isLoading]);
+
+  const persist = useCallback(
+    async (changed: PlayersInFormationDTO[]) => {
+      if (changed.length === 0) return;
+      savesInFlight.current += 1;
+      setSaveState("saving");
+      try {
+        await Promise.all(changed.map((player) => editPlayer.mutateAsync(player)));
+        savesInFlight.current -= 1;
+        if (savesInFlight.current === 0) setSaveState("saved");
+      } catch {
+        savesInFlight.current -= 1;
+        setSaveState("error");
+        toast.error("Couldn't save the latest change. Check your connection and try again.");
       }
-    }
+    },
+    [editPlayer]
+  );
 
-    handleResize()
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [])
+  const pushHistory = useCallback((next: PlayersInFormationDTO[]) => {
+    setHistory((current) => {
+      const entries = [...current.entries.slice(0, current.index + 1), clone(next)].slice(-MAX_HISTORY);
+      return { entries, index: entries.length - 1 };
+    });
+  }, []);
+
+  const commitPlayers = useCallback(
+    (next: PlayersInFormationDTO[]) => {
+      const previous = playersRef.current;
+      const changed = next.filter((player) => {
+        const before = previous.find((p) => p.id === player.id);
+        return !before || !samePlayer(before, player);
+      });
+      setPlayers(next);
+      pushHistory(next);
+      void persist(changed);
+    },
+    [persist, pushHistory, setPlayers]
+  );
+
+  const jumpToHistory = useCallback(
+    (index: number) => {
+      const snapshot = history.entries[index];
+      if (!snapshot) return;
+      const previous = playersRef.current;
+      const changed = snapshot.filter((player) => {
+        const before = previous.find((p) => p.id === player.id);
+        return before && !samePlayer(before, player);
+      });
+      setHistory((current) => ({ ...current, index }));
+      setPlayers(clone(snapshot));
+      void persist(changed);
+    },
+    [history.entries, persist, setPlayers]
+  );
+
+  const canUndo = canEdit && history.index > 0;
+  const canRedo = canEdit && history.index < history.entries.length - 1;
+  const undo = useCallback(() => canUndo && jumpToHistory(history.index - 1), [canUndo, history.index, jumpToHistory]);
+  const redo = useCallback(() => canRedo && jumpToHistory(history.index + 1), [canRedo, history.index, jumpToHistory]);
 
   useEffect(() => {
-    if (!containerRef.current) return
-
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const { width, height } = entry.contentRect
-        setContainerSize({ width, height })
-      }
-    })
-
-    resizeObserver.observe(containerRef.current)
-    return () => resizeObserver.disconnect()
-  }, [])
-
-  const saveToHistory = useCallback((newPlayers: PlayersInFormationDTO[]) => {
-    setHistory((prev) => {
-      const newHistory = prev.slice(0, historyIndex + 1)
-      newHistory.push(JSON.parse(JSON.stringify(newPlayers)))
-      return newHistory.slice(-50)
-    })
-    setHistoryIndex((prev) => Math.min(prev + 1, 49))
-  }, [historyIndex])
-
-  const undo = useCallback(() => {
-    if (historyIndex > 0) {
-      const newIndex = historyIndex - 1
-      setHistoryIndex(newIndex)
-      setPlayers(JSON.parse(JSON.stringify(history[newIndex])))
-    }
-  }, [historyIndex, history, setPlayers])
-
-  const redo = useCallback(() => {
-    if (historyIndex < history.length - 1) {
-      const newIndex = historyIndex + 1
-      setHistoryIndex(newIndex)
-      setPlayers(JSON.parse(JSON.stringify(history[newIndex])))
-    }
-  }, [historyIndex, history, setPlayers])
-
-  useEffect(() => {
+    if (!canEdit) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-        e.preventDefault()
-        undo()
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
-        e.preventDefault()
-        redo()
+      if (isTypingTarget(e.target) || !(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if (key === "y" || (key === "z" && e.shiftKey)) {
+        e.preventDefault();
+        redo();
       }
-    }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [canEdit, undo, redo]);
 
-    if (canManageFormations) {
-      window.addEventListener('keydown', handleKeyDown)
-      return () => window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [undo, redo, canManageFormations])
+  const beginDrag = (
+    startEvent: React.MouseEvent | React.TouchEvent,
+    onMove: (x: number, y: number) => void,
+    onEnd: (x: number, y: number) => void
+  ) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect || !canEdit || selectedPlayer) return;
+    startEvent.preventDefault();
 
-  const handlePlayerUpdate = useCallback((id: number, x: number, y: number) => {
-    const player = players.find((p) => p.id === id)
-    if (!player) return
-    if (player.x === x && player.y === y) return
-    const updatedPlayer = { ...player, x, y }
-    mutation.mutate(updatedPlayer as any)
-  }, [players, mutation])
+    const pointOf = (source: { clientX: number; clientY: number }) => ({
+      x: clamp(source.clientX - rect.left, 0, rect.width),
+      y: clamp(source.clientY - rect.top, 0, rect.height),
+    });
+    const startSource = "touches" in startEvent ? startEvent.touches[0] : startEvent;
+    if (!startSource) return;
+    const start = pointOf(startSource);
+    let last = start;
+    let moved = false;
 
-    const startDragBall = useCallback((e: React.MouseEvent) => {
-    e.preventDefault()
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    draggedBallRef.current = true
+    const handleMove = (ev: MouseEvent | TouchEvent) => {
+      const source = "touches" in ev ? ev.touches[0] : ev;
+      if (!source) return;
+      if ("touches" in ev) ev.preventDefault();
+      last = pointOf(source);
+      if (!moved && Math.hypot(last.x - start.x, last.y - start.y) < DRAG_THRESHOLD_PX) return;
+      moved = true;
+      onMove(last.x, last.y);
+    };
+    const handleEnd = () => {
+      window.removeEventListener("mousemove", handleMove);
+      window.removeEventListener("mouseup", handleEnd);
+      window.removeEventListener("touchmove", handleMove);
+      window.removeEventListener("touchend", handleEnd);
+      if (moved) onEnd(last.x, last.y);
+    };
 
-    const move = (ev: MouseEvent) => {
-      const newX = ev.clientX - rect.left
-      const newY = ev.clientY - rect.top
-      if (newX < 0 || newX > rect.width || newY < 0 || newY > rect.height) return
+    window.addEventListener("mousemove", handleMove);
+    window.addEventListener("mouseup", handleEnd);
+    window.addEventListener("touchmove", handleMove, { passive: false });
+    window.addEventListener("touchend", handleEnd);
+  };
 
-      const unscaledX = unscaleCoordinate(newX, REFERENCE_WIDTH, containerSize.width)
-      const unscaledY = unscaleCoordinate(newY, REFERENCE_HEIGHT, containerSize.height)
-
-      setBall({ x: unscaledX, y: unscaledY })
-      if (ballRef.current) {
-        ballRef.current.style.left = `${newX}px`
-        ballRef.current.style.top = `${newY}px`
-      }
-    }
-
-    const up = () => {
-      window.removeEventListener("mousemove", move)
-      window.removeEventListener("mouseup", up)
-      draggedBallRef.current = false
-    }
-    window.addEventListener("mousemove", move)
-    window.addEventListener("mouseup", up)
-  }, [containerSize, unscaleCoordinate, REFERENCE_WIDTH, REFERENCE_HEIGHT])
-
-
-  const startDragBallTouch = useCallback((e: React.TouchEvent) => {
-    e.preventDefault()
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    draggedBallRef.current = true
-
-    const move = (ev: TouchEvent) => {
-      const touch = ev.touches[0]
-      if (!touch) return
-      const newX = touch.clientX - rect.left
-      const newY = touch.clientY - rect.top
-      if (newX < 0 || newX > rect.width || newY < 0 || newY > rect.height) return
-
-      const unscaledX = unscaleCoordinate(newX, REFERENCE_WIDTH, containerSize.width)
-      const unscaledY = unscaleCoordinate(newY, REFERENCE_HEIGHT, containerSize.height)
-
-      setBall({ x: unscaledX, y: unscaledY })
-      if (ballRef.current) {
-        ballRef.current.style.left = `${newX}px`
-        ballRef.current.style.top = `${newY}px`
-      }
-    }
-
-    const up = () => {
-      window.removeEventListener("touchmove", move as any)
-      window.removeEventListener("touchend", up)
-      draggedBallRef.current = false
-    }
-
-    window.addEventListener("touchmove", move as any)
-    window.addEventListener("touchend", up)
-  }, [containerSize, unscaleCoordinate, REFERENCE_WIDTH, REFERENCE_HEIGHT])
-
-  const startDrag = useCallback((e: React.MouseEvent, id: number) => {
-    if (selectedPlayer) return
-    e.preventDefault()
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    draggedPlayerRef.current = { id }
-    let hasMoved = false
-
-  const move = (ev: MouseEvent) => {
-    const newX = ev.clientX - rect.left
-    const newY = ev.clientY - rect.top
-    const distance = Math.sqrt(newX * newX + newY * newY)
-    if (distance < 3) return
-    hasMoved = true
-    const playerId = playerRefs.current[id]
-    if (playerId) {
-      playerId.style.left = `${newX}px`
-      playerId.style.top = `${newY}px`
-      if (draggedPlayerRef.current) {
-        draggedPlayerRef.current.x = newX
-        draggedPlayerRef.current.y = newY
-      }
-    }
-  }
-
-    const up = () => {
-      if (hasMoved && draggedPlayerRef.current?.x != null && draggedPlayerRef.current?.y != null) {
-      const { id, x, y } = draggedPlayerRef.current
-
-      const unscaledX = unscaleCoordinate(x, REFERENCE_WIDTH, containerSize.width)
-      const unscaledY = unscaleCoordinate(y, REFERENCE_HEIGHT, containerSize.height)
-
-      if (x !== undefined && y !== undefined) {
-        setPlayers((draft) => {
-          const player = draft.find((p) => p.id === id)
-          if (player) {
-            player.x = unscaledX
-            player.y = unscaledY
-          }
-        })
-        const updatedPlayers = players.map((p) =>
-          p.id === id ? { ...p, x: unscaledX, y: unscaledY } : p
-        )
-        saveToHistory(updatedPlayers)
-        handlePlayerUpdate(id, unscaledX, unscaledY)
-      }
-    }
-      window.removeEventListener("mousemove", move)
-      window.removeEventListener("mouseup", up)
-      draggedPlayerRef.current = null
-    }
-    window.addEventListener("mousemove", move)
-    window.addEventListener("mouseup", up)
-  }, [setPlayers, handlePlayerUpdate, selectedPlayer, containerSize, unscaleCoordinate, REFERENCE_WIDTH, REFERENCE_HEIGHT])
-
-  const startDragTouch = useCallback((e: React.TouchEvent, id: number) => {
-    if (selectedPlayer) return
-    e.preventDefault()
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    draggedPlayerRef.current = { id }
-    let hasMoved = false
-
-    const move = (ev: TouchEvent) => {
-      const touch = ev.touches[0]
-      if (!touch) return
-      const newX = touch.clientX - rect.left
-      const newY = touch.clientY - rect.top
-      hasMoved = true
-      const playerId = playerRefs.current[id]
-      if (playerId) {
-        playerId.style.left = `${newX}px`
-        playerId.style.top = `${newY}px`
-        if (draggedPlayerRef.current) {
-          draggedPlayerRef.current.x = newX
-          draggedPlayerRef.current.y = newY
+  const startPlayerDrag = (e: React.MouseEvent | React.TouchEvent, playerId: number) =>
+    beginDrag(
+      e,
+      (x, y) => {
+        const element = playerRefs.current[playerId];
+        if (element) {
+          element.style.left = `${x}px`;
+          element.style.top = `${y}px`;
         }
+      },
+      (x, y) => {
+        const next = playersRef.current.map((player) =>
+          player.id === playerId ? { ...player, x: toReferenceX(x), y: toReferenceY(y) } : player
+        );
+        commitPlayers(next);
       }
+    );
+
+  const startBallDrag = (e: React.MouseEvent | React.TouchEvent) =>
+    beginDrag(
+      e,
+      (x, y) => setBall({ x: toReferenceX(x), y: toReferenceY(y) }),
+      () => undefined
+    );
+
+  const savePlayerDetails = (updated: PlayersInFormationDTO) => {
+    commitPlayers(playersRef.current.map((player) => (player.id === updated.id ? updated : player)));
+    setSelectedPlayer(null);
+  };
+
+  const removePlayer = async (player: PlayersInFormationDTO) => {
+    try {
+      await deletePlayer.mutateAsync(player.id);
+      const remaining = playersRef.current.filter((p) => p.id !== player.id);
+      setPlayers(remaining);
+      setHistory({ entries: [clone(remaining)], index: 0 });
+      setSelectedPlayer(null);
+      toast.success(`${player.name || "Player"} removed from the formation.`);
+    } catch {
+      toast.error("Couldn't remove the player. Please try again.");
     }
+  };
 
-    const up = () => {
-      if (hasMoved && draggedPlayerRef.current?.x != null && draggedPlayerRef.current?.y != null) {
-        const { id, x, y } = draggedPlayerRef.current
+  if (isLoading) return <LoadingSpinner label="Loading formation..." />;
 
-        const unscaledX = unscaleCoordinate(x, REFERENCE_WIDTH, containerSize.width)
-        const unscaledY = unscaleCoordinate(y, REFERENCE_HEIGHT, containerSize.height)
+  const sortedPlayers = [...players].sort((a, b) => a.positionId - b.positionId);
+  const playerSize = isMobile ? 34 : 44;
 
-        if (x !== undefined && y !== undefined) {
-          setPlayers((draft) => {
-            const player = draft.find((p) => p.id === id)
-            if (player) {
-              player.x = unscaledX
-              player.y = unscaledY
-            }
-          })
-          const updatedPlayers = players.map((p) =>
-            p.id === id ? { ...p, x: unscaledX, y: unscaledY } : p
-          )
-          saveToHistory(updatedPlayers)
-          handlePlayerUpdate(id, unscaledX, unscaledY)
-        }
-      }
-      window.removeEventListener("touchmove", move as any)
-      window.removeEventListener("touchend", up)
-      draggedPlayerRef.current = null
-    }
-
-    window.addEventListener("touchmove", move as any)
-    window.addEventListener("touchend", up)
-  }, [setPlayers, handlePlayerUpdate, selectedPlayer, containerSize, unscaleCoordinate, REFERENCE_WIDTH, REFERENCE_HEIGHT])
-  console.log("here is the pitch")
   return (
-    <div className="p-4">
-      <h2 className="text-2xl font-bold mb-4 text-black text-center my-15">
-        Tactical Pitch
-      </h2>
-     <div className="flex flex-col sm:flex-row flex-wrap justify-center gap-2 sm:gap-4 mb-6 px-2">
-      {canManageFormations && (
-        <>
-          <Button
-            variant="primary"
-            onClick={() => { setCreateFormationModal(true); setFormationId(null);}}
-            className="w-full sm:w-auto text-sm"
-          >
-            + Add Formation
-          </Button>
-          <Button
-            variant="primary"
-            onClick={() => { setEditFormationModal(true)}}
-            className="w-full sm:w-auto text-sm"
-          >
-            Edit Formation
-          </Button>
-          <div className="flex gap-2 w-full sm:w-auto">
-            <Button
-              variant="ghost"
-              onClick={undo}
-              disabled={historyIndex <= 0}
-              className="flex-1 sm:flex-initial text-sm"
-              title="Undo (Ctrl+Z)"
-            >
-              ↶ Undo
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={redo}
-              disabled={historyIndex >= history.length - 1}
-              className="flex-1 sm:flex-initial text-sm"
-              title="Redo (Ctrl+Y)"
-            >
-              ↷ Redo
-            </Button>
-          </div>
-        </>
-      )}
-      <Button
-        variant="primary"
-        onClick={() => { setFormationModal(true); setFormationId(null)}}
-        className="w-full sm:w-auto text-sm"
-      >
-        Change Formation
-      </Button>
-    </div>
-      <div ref={containerRef} className="relative w-full max-w-[1000px] md:max-w-[1000px] sm:max-w-full aspect-[4/3] mx-auto">
-        <Field isMobile={isMobile} />
-          <SoccerBall
-            x={scaleCoordinate(ball.x, REFERENCE_WIDTH, containerSize.width)}
-            y={scaleCoordinate(ball.y, REFERENCE_HEIGHT, containerSize.height)}
-            canManageFormations={canManageFormations}
-            onMouseDown={startDragBall}
-            onTouchStart={startDragBallTouch}
-            ballRef={ballRef}
-          />
-        {players.map((p) => {
-          const scaledX = scaleCoordinate(p.x, REFERENCE_WIDTH, containerSize.width)
-          const scaledY = scaleCoordinate(p.y, REFERENCE_HEIGHT, containerSize.height)
-          const playerSize = isMobile ? 50 : 40
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
+      <Card className="p-3 sm:p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-neutral-500">
+            {canEdit ? "Drag players to reposition them. Changes save automatically." : "View only. Your coaches can edit this formation."}
+          </p>
+          {canEdit && (
+            <div className="flex items-center gap-3">
+              <SaveIndicator state={saveState} />
+              <div className="flex gap-1">
+                <IconButton label="Undo (Ctrl+Z)" onClick={undo} disabled={!canUndo}>
+                  <Undo2 className="h-4 w-4" />
+                </IconButton>
+                <IconButton label="Redo (Ctrl+Y)" onClick={redo} disabled={!canRedo}>
+                  <Redo2 className="h-4 w-4" />
+                </IconButton>
+              </div>
+            </div>
+          )}
+        </div>
 
-          return (
+        <div ref={containerRef} className="relative mx-auto aspect-[10/7] w-full overflow-hidden rounded-lg">
+          <Field isMobile={isMobile} />
+          <SoccerBall
+            x={toScreenX(ball.x)}
+            y={toScreenY(ball.y)}
+            canManageFormations={canEdit}
+            onMouseDown={startBallDrag}
+            onTouchStart={startBallDrag}
+          />
+          {players.map((player) => (
             <EnhancedPlayer
-              key={p.id}
-              player={p}
-              scaledX={scaledX}
-              scaledY={scaledY}
+              key={player.id}
+              player={player}
+              scaledX={toScreenX(player.x)}
+              scaledY={toScreenY(player.y)}
               playerSize={playerSize}
               isMobile={isMobile}
-              canManageFormations={canManageFormations}
-              onMouseDown={(e) => startDrag(e, p.id)}
-              onTouchStart={(e) => startDragTouch(e, p.id)}
+              canManageFormations={canEdit}
+              onMouseDown={(e) => startPlayerDrag(e, player.id)}
+              onTouchStart={(e) => startPlayerDrag(e, player.id)}
               onDoubleClick={(e) => {
-                e.stopPropagation()
-                setSelectedPlayer(p)
+                e.stopPropagation();
+                setSelectedPlayer(player);
               }}
-              playerRef={(player) => {
-                if (player) playerRefs.current[p.id] = player
+              playerRef={(element) => {
+                if (element) playerRefs.current[player.id] = element;
               }}
             />
-          )
-        })}
-      </div>
+          ))}
+        </div>
+      </Card>
 
-          {selectedPlayer && (
-          <EditPlayerModal
-            player={selectedPlayer}
-            onClose={() => setSelectedPlayer(null)}
-            onSave={(updatedPlayer) => {
-              setPlayers((draft) => {
-                const index = draft.findIndex((p) => p.id === updatedPlayer.id)
-                if (index !== -1) {
-                  draft[index] = updatedPlayer
-                }
-              })
-              mutation.mutate(updatedPlayer as any)
-              setSelectedPlayer(null)
-            }}
-          />
-        )}
-        {editFormationModal && formationId !== null && (
-            <EditFormationModal setFormationId={setFormationId} setEditFormationModal={setEditFormationModal} formationId={formationId} setFormationModal={setFormationModal}/>
-        )}
+      <Card className="p-4">
+        <h2 className="mb-1 text-sm font-semibold text-neutral-900">Players</h2>
+        <p className="mb-3 text-xs text-neutral-500">{canEdit ? "Click a player to rename, recolour or add notes." : "Hover a name to see notes."}</p>
+        <ul className="max-h-[520px] space-y-1 overflow-y-auto">
+          {sortedPlayers.map((player) => (
+            <li key={player.id}>
+              <button
+                type="button"
+                disabled={!canEdit}
+                onClick={() => setSelectedPlayer(player)}
+                title={player.note || undefined}
+                className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-neutral-50 disabled:cursor-default disabled:hover:bg-transparent"
+              >
+                <span
+                  className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                  style={{ backgroundColor: jerseyColorFor(player) }}
+                >
+                  {player.positionId}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-neutral-900">{player.name || "Unnamed"}</span>
+                  {player.role && <span className="block truncate text-xs text-neutral-500">{player.role}</span>}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      {selectedPlayer && (
+        <EditPlayerModal
+          player={selectedPlayer}
+          onClose={() => setSelectedPlayer(null)}
+          onSave={savePlayerDetails}
+          onDelete={removePlayer}
+          isDeleting={deletePlayer.isPending}
+        />
+      )}
     </div>
-  )
-}
+  );
+};
+
+const IconButton = ({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled: boolean; children: React.ReactNode }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    aria-label={label}
+    title={label}
+    className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-40"
+  >
+    {children}
+  </button>
+);
+
+const SaveIndicator = ({ state }: { state: SaveState }) => {
+  if (state === "idle") return null;
+  const content = {
+    saving: { icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />, label: "Saving...", tone: "text-neutral-500" },
+    saved: { icon: <CheckCircle2 className="h-3.5 w-3.5" />, label: "Saved", tone: "text-primary-700" },
+    error: { icon: <AlertCircle className="h-3.5 w-3.5" />, label: "Not saved", tone: "text-danger-600" },
+  }[state];
+  return (
+    <span className={`flex items-center gap-1 text-xs font-medium ${content.tone}`} aria-live="polite">
+      {content.icon}
+      {content.label}
+    </span>
+  );
+};

@@ -14,7 +14,7 @@ export const StepSelector = ({
   onAddStep,
 }: StepSelectorProps) => {
   return (
-    <div className="flex items-center gap-3 bg-white border border-neutral-200 rounded-lg px-3 py-2 shadow-sm">
+    <div className="flex items-center gap-3 bg-surface border border-neutral-200 rounded-lg px-3 py-2 shadow-sm">
       <span className="text-sm font-medium text-neutral-700">Step:</span>
       <div className="flex gap-1">
         {steps.map((step) => (
@@ -34,7 +34,7 @@ export const StepSelector = ({
         ))}
         <button
           onClick={onAddStep}
-          className="px-2 py-1 rounded bg-green-100 text-green-700 hover:bg-green-200 text-sm font-medium"
+          className="px-2 py-1 rounded bg-primary-50 text-primary-700 hover:bg-primary-100 text-sm font-medium"
           title="Add new step"
         >
           +

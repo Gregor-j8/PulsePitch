@@ -40,7 +40,7 @@ export const WalkthroughControls = ({
   onRedo,
 }: WalkthroughControlsProps) => {
   return (
-    <div className="bg-white border border-neutral-200 rounded-lg p-4 shadow-sm">
+    <div className="bg-surface border border-neutral-200 rounded-lg p-4 shadow-sm">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Button

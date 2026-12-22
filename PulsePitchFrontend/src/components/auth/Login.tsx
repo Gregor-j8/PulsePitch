@@ -14,51 +14,62 @@ export default function Login({ setLoggedInUser }: LoginProps) {
   const navigate = useNavigate();
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
-  const [failedLogin, setFailedLogin] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string>("");
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    login(email, password).then((user) => {
+    setIsSubmitting(true);
+    setErrorMessage("");
+    try {
+      const user = await login(email, password);
       if (!user) {
-        setFailedLogin(true);
-      } else {
-        setLoggedInUser(user);
-        navigate("/");
+        setErrorMessage("Incorrect email or password.");
+        return;
       }
-    });
+      setLoggedInUser(user);
+      navigate("/");
+    } catch {
+      setErrorMessage("Couldn't reach the server. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <AuthCard title="Login">
+    <AuthCard title="Welcome back" subtitle="Log in to manage your teams.">
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
+          id="login-email"
           label="Email"
-          type="text"
+          type="email"
+          autoComplete="email"
+          required
           value={email}
-          onChange={(e) => {
-            setFailedLogin(false);
-            setEmail(e.target.value);
-          }}
-          error={failedLogin ? "Login failed. Please check your credentials." : ""}
+          onChange={(e) => setEmail(e.target.value)}
         />
         <Input
+          id="login-password"
           label="Password"
           type="password"
+          autoComplete="current-password"
+          required
           value={password}
-          onChange={(e) => {
-            setFailedLogin(false);
-            setPassword(e.target.value);
-          }}
-          error={failedLogin ? " " : ""}
+          onChange={(e) => setPassword(e.target.value)}
         />
-        <Button type="submit" variant="primary" fullWidth>
-          Login
+        {errorMessage && (
+          <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700">
+            {errorMessage}
+          </p>
+        )}
+        <Button type="submit" variant="primary" size="lg" fullWidth loading={isSubmitting}>
+          Log in
         </Button>
       </form>
       <p className="text-sm text-center text-neutral-600">
-        Not signed up?{" "}
+        New to PulsePitch?{" "}
         <Link to="/register" className="text-primary-600 hover:underline font-medium">
-          Register here
+          Create an account
         </Link>
       </p>
     </AuthCard>

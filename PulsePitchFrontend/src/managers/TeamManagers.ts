@@ -1,5 +1,6 @@
 import axiosClient from './AxiosClient';
 import { TeamDTO, JoinTeamDTO, EditTeamDTO, PublicTeamSearchDTO, JoinRequestDTO, JoinRequestResponseDTO, PendingJoinRequestDTO } from '../types';
+import type { AddTeamMemberDTO, UpdateTeamMemberRoleDTO } from '../types/dtos';
 
 export const fetchTeams = async (): Promise<TeamDTO[]> => {
   const { data } = await axiosClient.get<TeamDTO[]>('/team');
@@ -57,4 +58,16 @@ export const respondToJoinRequest = async (
 ): Promise<{ status: string; message: string }> => {
   const { data } = await axiosClient.put(`/team/join-request/${playerTeamId}/respond`, response);
   return data;
+};
+
+export const addTeamMember = async (teamId: number, member: AddTeamMemberDTO): Promise<void> => {
+  await axiosClient.post(`/team/${teamId}/staff`, member);
+};
+
+export const updateTeamMemberRole = async (teamId: number, userProfileId: number, update: UpdateTeamMemberRoleDTO): Promise<void> => {
+  await axiosClient.put(`/team/${teamId}/staff/${userProfileId}/role`, update);
+};
+
+export const removeTeamMember = async (teamId: number, userProfileId: number): Promise<void> => {
+  await axiosClient.delete(`/team/${teamId}/staff/${userProfileId}`);
 };

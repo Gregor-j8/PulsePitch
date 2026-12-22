@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useImmer } from 'use-immer';
 import { Draft } from 'immer';
 import { Field } from '../Field';
+import { toast } from 'react-toastify';
+import { Eye, EyeOff, Save } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { TimelineDrawer } from './TimelineDrawer';
 import { PathOverlay } from './PathOverlay';
@@ -12,11 +14,11 @@ import { ControlsDrawer } from './ControlsDrawer';
 import { PlayersInFormationDTO, WalkthroughPlannerDTO, PlaybackSpeed, WalkthroughTimeline as WalkthroughTimelineType } from '../../../types';
 import { getInterpolatedPositionForStep, getStepAndLocalTime, generateEmptyTimeline } from '../../../utils/walkthroughHelpers';
 import { useGetWalkthroughsByFormationId, useCreateWalkthrough, useUpdateWalkthrough } from '../../../hooks/useWalkthroughPlanner';
+import { timelineFromSaved, timelineToSave } from '../../../utils/walkthroughSerialization';
 
 interface WalkthroughPlannerCanvasProps {
   formationId: number;
   players: PlayersInFormationDTO[];
-  onBack: () => void;
 }
 
 const REFERENCE_WIDTH = 1000;
@@ -25,9 +27,11 @@ const REFERENCE_HEIGHT = 700;
 export const WalkthroughPlannerCanvas = ({
   formationId,
   players,
-  onBack,
 }: WalkthroughPlannerCanvasProps) => {
-  const [selectedWalkthroughId, _setSelectedWalkthroughId] = useState<number | null>(null);
+  const [selectedWalkthroughId, setSelectedWalkthroughId] = useState<number | null>(null);
+  const [walkthroughName, setWalkthroughName] = useState<string | null>(null);
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const loadedSavedRef = useRef(false);
   const [timeline, setTimeline] = useImmer<WalkthroughTimelineType>(() => generateEmptyTimeline(players.map(p => p.id)));
 
   const [playbackState, setPlaybackState] = useImmer({
@@ -51,9 +55,24 @@ export const WalkthroughPlannerCanvas = ({
   const [historyIndex, setHistoryIndex] = useState(0);
   const pendingHistorySave = useRef(false);
 
-  useGetWalkthroughsByFormationId(formationId);
+  const { data: savedWalkthroughs, isLoading: isLoadingSaved } = useGetWalkthroughsByFormationId(formationId);
   const createWalkthrough = useCreateWalkthrough();
   const updateWalkthrough = useUpdateWalkthrough();
+  const isSaving = createWalkthrough.isPending || updateWalkthrough.isPending;
+
+  useEffect(() => {
+    if (!savedWalkthroughs || loadedSavedRef.current) return;
+    loadedSavedRef.current = true;
+    const [latest] = savedWalkthroughs;
+    if (!latest) return;
+    const loaded = timelineFromSaved(latest, players.map(p => p.id));
+    setTimeline(() => loaded);
+    setHistory([JSON.parse(JSON.stringify(loaded)) as WalkthroughTimelineType]);
+    setHistoryIndex(0);
+    setSelectedWalkthroughId(latest.id);
+    setWalkthroughName(latest.name);
+    setLastSavedAt(new Date(latest.updatedAt));
+  }, [savedWalkthroughs, players, setTimeline]);
 
   const mutateTimeline = useCallback((updater: (draft: Draft<WalkthroughTimelineType>) => void) => {
     setTimeline(updater);
@@ -147,32 +166,29 @@ export const WalkthroughPlannerCanvas = ({
   }, [setPlaybackState]);
 
   const handleSaveWalkthrough = useCallback(async () => {
+    const name = walkthroughName ?? `Walkthrough ${new Date().toLocaleDateString()}`;
     const walkthroughData: Partial<WalkthroughPlannerDTO> = {
       formationId,
-      name: `Walkthrough ${new Date().toLocaleDateString()}`,
-      description: 'New tactical walkthrough',
-      duration: timeline.duration,
-      timeline: {
-        duration: timeline.duration,
-        players: timeline.players,
-        ball: timeline.ball,
-        events: timeline.events,
-      },
+      name,
+      description: 'Tactical walkthrough',
+      duration: Math.round(timeline.duration),
+      timeline: timelineToSave(timeline),
     };
 
     try {
       if (selectedWalkthroughId) {
-        await updateWalkthrough.mutateAsync({
-          id: selectedWalkthroughId,
-          data: walkthroughData,
-        });
+        await updateWalkthrough.mutateAsync({ id: selectedWalkthroughId, data: { ...walkthroughData, id: selectedWalkthroughId } });
       } else {
-        await createWalkthrough.mutateAsync(walkthroughData);
+        const created = await createWalkthrough.mutateAsync(walkthroughData);
+        setSelectedWalkthroughId(created.id);
       }
-    } catch (error) {
-      console.error('Failed to save walkthrough:', error);
+      setWalkthroughName(name);
+      setLastSavedAt(new Date());
+      toast.success('Walkthrough saved.');
+    } catch {
+      toast.error("Couldn't save the walkthrough. Please try again.");
     }
-  }, [formationId, timeline, selectedWalkthroughId, createWalkthrough, updateWalkthrough]);
+  }, [formationId, timeline, selectedWalkthroughId, walkthroughName, createWalkthrough, updateWalkthrough]);
 
   const handleFieldClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (!isEditMode || !containerRef.current) return;
@@ -301,6 +317,8 @@ export const WalkthroughPlannerCanvas = ({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
       if (e.code === 'Space') {
         e.preventDefault();
         handleTogglePlay();
@@ -425,16 +443,22 @@ export const WalkthroughPlannerCanvas = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <Button variant="outline" onClick={onBack}>
-          ← Back to Formations
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-neutral-500">
+          {isLoadingSaved
+            ? 'Loading saved walkthrough...'
+            : lastSavedAt
+              ? `${walkthroughName ?? 'Walkthrough'} · last saved ${lastSavedAt.toLocaleString()}`
+              : 'Pick a player, turn on edit mode and click the pitch to plot their run. Space plays it back.'}
+        </p>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setShowPaths(!showPaths)}>
-            {showPaths ? 'Hide' : 'Show'} Paths
+          <Button variant="ghost" size="sm" onClick={() => setShowPaths(!showPaths)}>
+            {showPaths ? <EyeOff className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
+            {showPaths ? 'Hide paths' : 'Show paths'}
           </Button>
-          <Button variant="primary" onClick={handleSaveWalkthrough}>
-            Save Walkthrough
+          <Button size="sm" onClick={handleSaveWalkthrough} loading={isSaving}>
+            <Save className="mr-2 h-4 w-4" />
+            Save
           </Button>
         </div>
       </div>
@@ -455,7 +479,7 @@ export const WalkthroughPlannerCanvas = ({
         <div
           ref={containerRef}
           onClick={handleFieldClick}
-          className={`relative bg-neutral-100 rounded-lg overflow-hidden shadow-lg flex-1 ${isEditMode ? 'cursor-crosshair' : ''}`}
+          className={`relative bg-[#4fa52a] rounded-lg overflow-hidden shadow-sm flex-1 ${isEditMode ? 'cursor-crosshair' : ''}`}
           style={{
             maxWidth: '1200px',
             aspectRatio: `${REFERENCE_WIDTH} / ${REFERENCE_HEIGHT}`,
