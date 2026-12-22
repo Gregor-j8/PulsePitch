@@ -171,7 +171,7 @@ export const AdminDashboard = () => {
 
       {analytics && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <Card className="p-6 bg-white">
+          <Card className="p-6 bg-surface">
             <div className="flex items-center gap-4">
               <div className="p-3 bg-primary-100 rounded-lg">
                 <Users className="w-6 h-6 text-primary-600" />
@@ -183,7 +183,7 @@ export const AdminDashboard = () => {
             </div>
           </Card>
 
-          <Card className="p-6 bg-white">
+          <Card className="p-6 bg-surface">
             <div className="flex items-center gap-4">
               <div className="p-3 bg-green-100 rounded-lg">
                 <Shield className="w-6 h-6 text-green-600" />
@@ -195,7 +195,7 @@ export const AdminDashboard = () => {
             </div>
           </Card>
 
-          <Card className="p-6 bg-white">
+          <Card className="p-6 bg-surface">
             <div className="flex items-center gap-4">
               <div className="p-3 bg-purple-100 rounded-lg">
                 <BarChart3 className="w-6 h-6 text-purple-600" />
@@ -209,7 +209,7 @@ export const AdminDashboard = () => {
         </div>
       )}
       
-      <Card className="p-6 bg-white mb-8">
+      <Card className="p-6 bg-surface mb-8">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold text-neutral-900">User Management</h2>
           <Button variant="ghost" onClick={loadUsers} disabled={loading}>
@@ -260,7 +260,7 @@ export const AdminDashboard = () => {
         </div>
       </Card>
 
-      <Card className="p-6 bg-white">
+      <Card className="p-6 bg-surface">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold text-neutral-900">Team Management</h2>
           <Button variant="ghost" onClick={loadTeams}>

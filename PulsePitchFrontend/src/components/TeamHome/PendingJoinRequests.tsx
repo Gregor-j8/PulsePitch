@@ -27,7 +27,7 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
 
   if (isLoading) {
     return (
-      <Card className="p-6 bg-white">
+      <Card className="p-6 bg-surface">
         <div className="flex items-center justify-center py-8">
           <div className="text-neutral-500 text-sm">Loading requests...</div>
         </div>
@@ -37,7 +37,7 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
 
   if (!requests || requests.length === 0) {
     return (
-      <Card className="p-6 bg-white">
+      <Card className="p-6 bg-surface">
         <div className="flex flex-col items-center justify-center py-12 text-center">
           <div className="w-16 h-16 mb-4 rounded-full bg-neutral-100 flex items-center justify-center">
             <Clock className="w-8 h-8 text-neutral-400" />
@@ -60,7 +60,7 @@ export const PendingJoinRequests = ({ teamId }: PendingJoinRequestsProps) => {
 
       <div className="space-y-3">
         {requests.map((request) => (
-          <Card key={request.id} className="p-4 bg-white hover:shadow-md transition-shadow">
+          <Card key={request.id} className="p-4 bg-surface hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-full bg-primary-100 flex items-center justify-center">

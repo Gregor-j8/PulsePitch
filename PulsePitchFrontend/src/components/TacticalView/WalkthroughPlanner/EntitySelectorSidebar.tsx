@@ -60,7 +60,7 @@ export const EntitySelectorSidebar = ({
         onClick={handleToggle}
         className={`
           h-full w-8 flex items-center justify-center
-          bg-neutral-800 hover:bg-neutral-700
+          bg-sidebar hover:bg-sidebar-hover
           text-white transition-colors
           ${isOpen ? 'rounded-l-lg' : 'rounded-lg'}
         `}
@@ -83,7 +83,7 @@ export const EntitySelectorSidebar = ({
 
       <div
         className={`
-          bg-white border-r border-neutral-200 shadow-lg
+          bg-surface border-r border-neutral-200 shadow-lg
           transition-all duration-300 overflow-hidden
           ${isOpen ? 'w-48' : 'w-0'}
         `}
@@ -143,12 +143,12 @@ export const EntitySelectorSidebar = ({
                 w-full flex items-center gap-2 px-2 py-1.5 rounded text-left text-xs
                 transition-colors
                 ${selectedEntityType === 'ball'
-                  ? 'bg-neutral-800 border border-neutral-900 text-white'
+                  ? 'bg-sidebar border border-sidebar text-white'
                   : 'bg-neutral-50 border border-neutral-200 hover:bg-neutral-100 text-neutral-700'
                 }
               `}
             >
-              <div className="w-5 h-5 rounded-full bg-white border-2 border-neutral-400 flex-shrink-0" />
+              <div className="w-5 h-5 rounded-full bg-surface border-2 border-neutral-400 flex-shrink-0" />
               <span>Ball</span>
             </button>
           </div>

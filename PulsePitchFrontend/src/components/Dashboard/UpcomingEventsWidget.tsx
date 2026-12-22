@@ -39,7 +39,7 @@ export const UpcomingEventsWidget = ({ loggedInUser }: UpcomingEventsWidgetProps
 
   return (
     <>
-      <Card className="bg-white p-6">
+      <Card className="bg-surface p-6">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-neutral-900">This week</h2>
           <div className="flex gap-2">

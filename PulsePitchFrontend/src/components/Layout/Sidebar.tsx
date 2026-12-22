@@ -19,6 +19,7 @@ import { AppRole } from "../../constants/roles";
 import { UserProfileDTO } from "../../types";
 import { getActiveMemberships, getPreferredTeamId, getTeamRole, isTeamManager } from "../../utils/teamMembership";
 import { Avatar } from "../ui";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface SidebarProps {
   loggedInUser: UserProfileDTO;
@@ -155,7 +156,8 @@ export const Sidebar = ({ loggedInUser, isOpen, onClose, onLogout }: SidebarProp
           )}
         </nav>
 
-        <div className="border-t border-sidebar-border p-3">
+        <div className="space-y-2 border-t border-sidebar-border p-3">
+          <ThemeToggle />
           <div className="flex items-center gap-3 rounded-lg px-2 py-2">
             <NavLink
               to={`/profile/${loggedInUser.id}`}

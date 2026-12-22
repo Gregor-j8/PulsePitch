@@ -16,7 +16,7 @@ export const MessagesWidget = ({ loggedInUser }: MessagesWidgetProps) => {
 
   if (isLoading) {
     return (
-      <Card className="p-6 bg-white h-[500px] flex flex-col">
+      <Card className="p-6 bg-surface h-[500px] flex flex-col">
         <div className="flex items-center justify-center flex-1">
           <div className="text-neutral-500 text-sm">Loading...</div>
         </div>
@@ -28,7 +28,7 @@ export const MessagesWidget = ({ loggedInUser }: MessagesWidgetProps) => {
   const recentChats = chatRooms?.slice(0, 5) || [];
 
   return (
-    <Card className="p-6 bg-white h-[500px] flex flex-col">
+    <Card className="p-6 bg-surface h-[500px] flex flex-col">
       <div className="mb-6 flex justify-between items-center flex-shrink-0">
         <h2 className="text-lg font-semibold text-neutral-900">Messages</h2>
         <Button

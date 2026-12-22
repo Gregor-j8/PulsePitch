@@ -13,7 +13,7 @@ export const TeamCard = ({ team, onClick }: TeamCardProps) => {
     <button
       type="button"
       onClick={onClick}
-      className="group flex w-full flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+      className="group flex w-full flex-col overflow-hidden rounded-xl border border-neutral-200 bg-surface text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary-500"
     >
       <div className="pitch-stripes h-1.5 w-full" />
       <div className="flex flex-1 flex-col p-5">

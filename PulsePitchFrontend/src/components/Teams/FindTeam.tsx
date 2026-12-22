@@ -63,7 +63,7 @@ export const FindTeam = ({ loggedInUser, refreshLoggedInUser }: FindTeamProps) =
           placeholder="Search public teams by name..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full rounded-xl border border-neutral-200 bg-white py-3 pl-12 pr-4 shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
+          className="w-full rounded-xl border border-neutral-200 bg-surface py-3 pl-12 pr-4 shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
         />
         {searchTerm.length > 0 && !isSearching && (
           <p className="mt-2 text-sm text-neutral-500">Type at least {MIN_SEARCH_LENGTH} characters to search.</p>

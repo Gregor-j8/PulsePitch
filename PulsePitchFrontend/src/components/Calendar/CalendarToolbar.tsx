@@ -18,7 +18,7 @@ interface CalendarToolbarProps {
 }
 
 const iconButton =
-  "flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900";
+  "flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-200 bg-surface text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900";
 
 export const CalendarToolbar = ({ title, view, onViewChange, onPrevious, onNext, onToday }: CalendarToolbarProps) => (
   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -29,7 +29,7 @@ export const CalendarToolbar = ({ title, view, onViewChange, onPrevious, onNext,
       <button
         type="button"
         onClick={onToday}
-        className="h-9 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+        className="h-9 rounded-lg border border-neutral-200 bg-surface px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
       >
         Today
       </button>
@@ -50,7 +50,7 @@ export const CalendarToolbar = ({ title, view, onViewChange, onPrevious, onNext,
           aria-checked={view === key}
           onClick={() => onViewChange(key)}
           className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-            view === key ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-600 hover:text-neutral-900"
+            view === key ? "bg-surface text-neutral-900 shadow-sm" : "text-neutral-600 hover:text-neutral-900"
           }`}
         >
           {label}

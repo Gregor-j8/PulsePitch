@@ -35,8 +35,8 @@ export const CalendarFilters = ({ teams, filters, onChange }: CalendarFiltersPro
             onClick={() => onChange({ ...filters, teamIds: new Set() })}
             className={`${chipBase} ${
               filters.teamIds.size === 0
-                ? "border-neutral-900 bg-neutral-900 text-white"
-                : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300"
+                ? "border-neutral-900 bg-neutral-900 text-surface"
+                : "border-neutral-200 bg-surface text-neutral-700 hover:border-neutral-300"
             }`}
           >
             All teams
@@ -50,7 +50,7 @@ export const CalendarFilters = ({ teams, filters, onChange }: CalendarFiltersPro
                 aria-pressed={isSelected}
                 onClick={() => toggleTeam(team.id)}
                 className={`${chipBase} ${
-                  isSelected ? "border-neutral-900 bg-neutral-50 text-neutral-900" : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300"
+                  isSelected ? "border-neutral-900 bg-neutral-50 text-neutral-900" : "border-neutral-200 bg-surface text-neutral-700 hover:border-neutral-300"
                 }`}
               >
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: team.color }} />
@@ -73,7 +73,7 @@ export const CalendarFilters = ({ teams, filters, onChange }: CalendarFiltersPro
             className={`${chipBase} ${
               filters.kind === key
                 ? "border-primary-600 bg-primary-50 text-primary-800"
-                : "border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300"
+                : "border-neutral-200 bg-surface text-neutral-600 hover:border-neutral-300"
             }`}
           >
             {label}

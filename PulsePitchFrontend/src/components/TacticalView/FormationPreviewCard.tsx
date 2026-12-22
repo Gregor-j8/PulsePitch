@@ -18,7 +18,7 @@ export const FormationPreviewCard = ({ formation, onClick }: FormationPreviewCar
       onClick={onClick}
       whileHover={{ scale: 1.02, boxShadow: "0 10px 40px rgba(0,0,0,0.15)" }}
       transition={{ type: "spring", stiffness: 300, damping: 20 }}
-      className="bg-white border border-neutral-200 rounded-lg p-4 cursor-pointer hover:border-primary-500 transition-all duration-200"
+      className="bg-surface border border-neutral-200 rounded-lg p-4 cursor-pointer hover:border-primary-500 transition-all duration-200"
     >
       <div className="space-y-3">
         <div className="flex items-center gap-2 text-sm text-neutral-500">

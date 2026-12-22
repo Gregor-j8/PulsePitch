@@ -163,7 +163,7 @@ export default function MyCalendar({ loggedInUser }: MyCalendarProps) {
         <CalendarFilters teams={teams} filters={filters} onChange={setFilters} />
 
         {!isLoading && !hasAnyItems && (
-          <p className="rounded-lg border border-dashed border-neutral-300 bg-white px-4 py-3 text-sm text-neutral-600">
+          <p className="rounded-lg border border-dashed border-neutral-300 bg-surface px-4 py-3 text-sm text-neutral-600">
             {canCreate
               ? "Nothing scheduled yet. Click any day, or the New button, to add an event or match."
               : "Nothing scheduled for your teams yet."}

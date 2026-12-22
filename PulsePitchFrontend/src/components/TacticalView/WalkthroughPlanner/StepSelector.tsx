@@ -14,7 +14,7 @@ export const StepSelector = ({
   onAddStep,
 }: StepSelectorProps) => {
   return (
-    <div className="flex items-center gap-3 bg-white border border-neutral-200 rounded-lg px-3 py-2 shadow-sm">
+    <div className="flex items-center gap-3 bg-surface border border-neutral-200 rounded-lg px-3 py-2 shadow-sm">
       <span className="text-sm font-medium text-neutral-700">Step:</span>
       <div className="flex gap-1">
         {steps.map((step) => (

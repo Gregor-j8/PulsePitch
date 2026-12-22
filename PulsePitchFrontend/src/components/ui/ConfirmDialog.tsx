@@ -44,7 +44,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
 
       <div
-        className="relative bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
+        className="relative bg-surface rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"

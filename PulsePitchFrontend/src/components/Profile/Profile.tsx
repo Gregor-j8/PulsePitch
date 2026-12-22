@@ -77,7 +77,7 @@ export const Profile = ({ loggedInUser }: ProfileProps) => {
             firstName={userProfile.firstName}
             lastName={userProfile.lastName}
             size="lg"
-            className="-mt-8 mb-3 ring-4 ring-white"
+            className="-mt-8 mb-3 ring-4 ring-surface"
           />
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">

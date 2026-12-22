@@ -1,6 +1,8 @@
 
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-primary-50: #ecfdf5;
   --color-primary-100: #d1fae5;
@@ -21,6 +23,9 @@
   --color-accent-500: #f59e0b;
   --color-accent-600: #d97706;
   --color-accent-700: #b45309;
+
+  --color-page: #f9fafb;
+  --color-surface: #ffffff;
 
   --color-sidebar: #0f172a;
   --color-sidebar-hover: #1e293b;
@@ -118,8 +123,8 @@
   .pitch-stripes {
     background-image: repeating-linear-gradient(
       90deg,
-      var(--color-primary-700) 0 48px,
-      var(--color-primary-800) 48px 96px
+      #047857 0 48px,
+      #065f46 48px 96px
     );
   }
 
@@ -133,7 +138,49 @@
 }
 
 body {
-  @apply bg-neutral-50 text-neutral-900;
+  @apply bg-page text-neutral-900;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-page: #0b1220;
+  --color-surface: #131c2e;
+
+  --color-neutral-50: #1a2436;
+  --color-neutral-100: #222d41;
+  --color-neutral-200: #2c384d;
+  --color-neutral-300: #3d4a61;
+  --color-neutral-400: #64748b;
+  --color-neutral-500: #8a97aa;
+  --color-neutral-600: #a6b1c2;
+  --color-neutral-700: #c5cedb;
+  --color-neutral-800: #dde3ec;
+  --color-neutral-900: #f1f5f9;
+
+  --color-primary-50: #0d2a22;
+  --color-primary-100: #10392d;
+  --color-primary-200: #14533f;
+  --color-primary-700: #34d399;
+  --color-primary-800: #6ee7b7;
+  --color-primary-900: #a7f3d0;
+
+  --color-accent-50: #2a1f08;
+  --color-accent-100: #3d2c0b;
+  --color-accent-200: #5c4210;
+  --color-accent-700: #fbbf24;
+
+  --color-danger-50: #2d1416;
+  --color-danger-100: #431a1d;
+  --color-danger-200: #5f1f23;
+  --color-danger-800: #fca5a5;
+  --color-danger-900: #fecaca;
+
+  --color-success-50: #0f2a1a;
+  --color-success-100: #143822;
+
+  --color-warning-50: #2a2308;
+  --color-warning-100: #3b310b;
 }
 
 ::-webkit-scrollbar {
@@ -155,7 +202,7 @@ body {
 
 .fc {
   --fc-border-color: var(--color-neutral-200);
-  --fc-page-bg-color: #ffffff;
+  --fc-page-bg-color: var(--color-surface);
   --fc-neutral-bg-color: var(--color-neutral-50);
   --fc-today-bg-color: color-mix(in srgb, var(--color-primary-50) 70%, transparent);
   --fc-highlight-color: color-mix(in srgb, var(--color-primary-400) 20%, transparent);

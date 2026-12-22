@@ -39,7 +39,7 @@ export const EditFormationModal = ({ formationId, setEditFormationModal, setForm
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-xl w-full max-w-[95vw] sm:max-w-md relative mx-4">
+      <div className="bg-surface p-4 sm:p-6 rounded-2xl shadow-xl w-full max-w-[95vw] sm:max-w-md relative mx-4">
         <button onClick={() => setEditFormationModal(false)} className="absolute top-4 right-4 text-neutral-500 hover:text-neutral-700">
           <X size={20} />
         </button>

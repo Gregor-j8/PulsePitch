@@ -100,7 +100,7 @@ export const TeamStaffManagement = ({ teamId, teamMembers, availableUsers }: Tea
 
   return (
     <div className="space-y-6">
-      <Card className="p-6 bg-white">
+      <Card className="p-6 bg-surface">
         <h3 className="text-lg font-semibold text-neutral-900 mb-4">Add Team Member</h3>
 
         <div className="flex gap-4">
@@ -149,7 +149,7 @@ export const TeamStaffManagement = ({ teamId, teamMembers, availableUsers }: Tea
         </div>
       </Card>
 
-      <Card className="p-6 bg-white">
+      <Card className="p-6 bg-surface">
         <h3 className="text-lg font-semibold text-neutral-900 mb-4">Managers</h3>
         {managers.length === 0 ? (
           <p className="text-neutral-500 text-sm">No managers</p>
@@ -188,7 +188,7 @@ export const TeamStaffManagement = ({ teamId, teamMembers, availableUsers }: Tea
         )}
       </Card>
 
-      <Card className="p-6 bg-white">
+      <Card className="p-6 bg-surface">
         <h3 className="text-lg font-semibold text-neutral-900 mb-4">Coaches</h3>
         {coaches.length === 0 ? (
           <p className="text-neutral-500 text-sm">No coaches</p>
@@ -227,7 +227,7 @@ export const TeamStaffManagement = ({ teamId, teamMembers, availableUsers }: Tea
         )}
       </Card>
 
-      <Card className="p-6 bg-white">
+      <Card className="p-6 bg-surface">
         <h3 className="text-lg font-semibold text-neutral-900 mb-4">Players</h3>
         {players.length === 0 ? (
           <p className="text-neutral-500 text-sm">No players</p>

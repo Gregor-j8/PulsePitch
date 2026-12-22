@@ -53,7 +53,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
         <h2 className="text-2xl font-bold text-neutral-900">Team Settings</h2>
       </div>
 
-      <Card className="p-6 bg-white">
+      <Card className="p-6 bg-surface">
         <h3 className="text-lg font-semibold text-neutral-900 mb-4">Basic Information</h3>
 
         <div className="space-y-4">
@@ -88,7 +88,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
         </div>
       </Card>
 
-      <Card className="p-6 bg-white">
+      <Card className="p-6 bg-surface">
         <h3 className="text-lg font-semibold text-neutral-900 mb-4">Team Visibility</h3>
 
         <div className="space-y-4">
@@ -107,7 +107,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
                     isPublic ? "border-primary-500 bg-primary-500" : "border-neutral-400"
                   }`}
                 >
-                  {isPublic && <div className="w-2 h-2 bg-white rounded-full"></div>}
+                  {isPublic && <div className="w-2 h-2 bg-surface rounded-full"></div>}
                 </div>
               </div>
               <div className="ml-3 flex-1">
@@ -137,7 +137,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
                     !isPublic ? "border-primary-500 bg-primary-500" : "border-neutral-400"
                   }`}
                 >
-                  {!isPublic && <div className="w-2 h-2 bg-white rounded-full"></div>}
+                  {!isPublic && <div className="w-2 h-2 bg-surface rounded-full"></div>}
                 </div>
               </div>
               <div className="ml-3 flex-1">
@@ -155,7 +155,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
       </Card>
 
       {isPublic && (
-        <Card className="p-6 bg-white">
+        <Card className="p-6 bg-surface">
           <h3 className="text-lg font-semibold text-neutral-900 mb-4">Join Approval</h3>
 
           <div className="space-y-4">
@@ -174,7 +174,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
                       !requiresApproval ? "border-green-500 bg-green-500" : "border-neutral-400"
                     }`}
                   >
-                    {!requiresApproval && <div className="w-2 h-2 bg-white rounded-full"></div>}
+                    {!requiresApproval && <div className="w-2 h-2 bg-surface rounded-full"></div>}
                   </div>
                 </div>
                 <div className="ml-3 flex-1">
@@ -204,7 +204,7 @@ export const TeamSettings = ({ team }: TeamSettingsProps) => {
                       requiresApproval ? "border-primary-500 bg-primary-500" : "border-neutral-400"
                     }`}
                   >
-                    {requiresApproval && <div className="w-2 h-2 bg-white rounded-full"></div>}
+                    {requiresApproval && <div className="w-2 h-2 bg-surface rounded-full"></div>}
                   </div>
                 </div>
                 <div className="ml-3 flex-1">

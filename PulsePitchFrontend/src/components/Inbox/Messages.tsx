@@ -50,7 +50,7 @@ export const Messages = ({ loggedInUser }: MessagesProps) => {
   if (isLoading) return <LoadingSpinner />
 
   return (
-    <div className="flex bg-white rounded-lg shadow-md overflow-hidden h-[500px]">
+    <div className="flex bg-surface rounded-lg shadow-md overflow-hidden h-[500px]">
       {!hasConversations ? (
         <div className="flex-1 flex items-center justify-center">
           <EmptyState
@@ -103,7 +103,7 @@ export const Messages = ({ loggedInUser }: MessagesProps) => {
                         <div className="text-sm bg-neutral-200 text-neutral-800" style={{padding: '0.5rem 0.75rem', borderRadius: '0.375rem', maxWidth: '20rem'}}>
                           {message.content}
                           {loggedInUser.id === message.senderId && hoveredId === message.id && (
-                            <div className="absolute -top-2 -right-2 flex gap-1 bg-white shadow-md p-1 rounded-md">
+                            <div className="absolute -top-2 -right-2 flex gap-1 bg-surface shadow-md p-1 rounded-md">
                               <button className="text-neutral-500 hover:text-red-600" onClick={() => setDeleteConfirmId(message.id)}>
                                 <Trash size={16} />
                               </button>

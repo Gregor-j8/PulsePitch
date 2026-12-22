@@ -27,7 +27,7 @@ export const TimelineDrawer = ({
     <div className="flex" onClick={(e) => e.stopPropagation()}>
       <div
         className={`
-          bg-white border-l border-neutral-200 shadow-lg
+          bg-surface border-l border-neutral-200 shadow-lg
           transition-all duration-300 overflow-hidden
           ${isOpen ? 'w-64' : 'w-0'}
         `}
@@ -48,7 +48,7 @@ export const TimelineDrawer = ({
         onClick={handleToggle}
         className={`
           h-full w-8 flex items-center justify-center
-          bg-neutral-800 hover:bg-neutral-700
+          bg-sidebar hover:bg-sidebar-hover
           text-white transition-colors
           ${isOpen ? 'rounded-r-lg' : 'rounded-lg'}
         `}

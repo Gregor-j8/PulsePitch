@@ -123,7 +123,7 @@ export const CreateCalendarItemModal = ({ userId, staffTeams, initialTeamId, ini
                 aria-checked={kind === key}
                 onClick={() => switchKind(key)}
                 className={`flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition-colors ${
-                  kind === key ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-600 hover:text-neutral-900"
+                  kind === key ? "bg-surface text-neutral-900 shadow-sm" : "text-neutral-600 hover:text-neutral-900"
                 }`}
               >
                 <Icon className="h-4 w-4" />

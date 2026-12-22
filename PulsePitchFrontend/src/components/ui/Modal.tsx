@@ -44,7 +44,7 @@ export const Modal: React.FC<ModalProps> = ({
     <div className="fixed inset-0 z-[1040] flex items-center justify-center p-4" onClick={onClose}>
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
 
-      <div className={`relative w-full bg-white rounded-xl shadow-2xl ${sizeStyles[size]} max-h-[90vh] overflow-y-auto`}
+      <div className={`relative w-full bg-surface rounded-xl shadow-2xl ${sizeStyles[size]} max-h-[90vh] overflow-y-auto`}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}

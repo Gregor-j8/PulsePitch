@@ -35,7 +35,7 @@ export const AgendaList = ({ items, onOpen, emptyMessage }: AgendaListProps) => 
       {groupByDay(items).map(({ day, items: dayItems }) => (
         <section key={day.toISOString()}>
           <h3 className={`mb-2 text-sm font-semibold ${isToday(day) ? "text-primary-700" : "text-neutral-500"}`}>{dayLabel(day)}</h3>
-          <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
+          <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-surface">
             {dayItems.map((item) => (
               <li key={item.key}>
                 <button

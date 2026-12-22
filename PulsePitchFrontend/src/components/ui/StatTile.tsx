@@ -16,7 +16,7 @@ const toneStyles = {
 };
 
 export const StatTile = ({ label, value, icon: Icon, hint, tone = "primary" }: StatTileProps) => (
-  <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm">
+  <div className="rounded-xl border border-neutral-200 bg-surface p-5 shadow-sm">
     <div className="flex items-center justify-between">
       <p className="text-sm font-medium text-neutral-500">{label}</p>
       <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${toneStyles[tone]}`}>

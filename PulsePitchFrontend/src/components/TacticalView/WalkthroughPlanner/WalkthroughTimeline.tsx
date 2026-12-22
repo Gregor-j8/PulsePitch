@@ -91,7 +91,7 @@ export const WalkthroughTimeline = ({
 
   const containerClass = embedded
     ? ''
-    : 'bg-white border border-neutral-200 rounded-lg p-4 shadow-sm';
+    : 'bg-surface border border-neutral-200 rounded-lg p-4 shadow-sm';
 
   return (
     <div className={containerClass}>

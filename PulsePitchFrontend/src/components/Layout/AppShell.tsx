@@ -32,7 +32,7 @@ export const AppShell = ({ loggedInUser, setLoggedInUser }: AppShellProps) => {
       />
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-neutral-200 bg-white px-4 lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-neutral-200 bg-surface px-4 lg:hidden">
           <button
             onClick={() => setIsSidebarOpen(true)}
             className="rounded-lg p-2 text-neutral-700 hover:bg-neutral-100"

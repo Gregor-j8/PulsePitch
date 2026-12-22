@@ -12,7 +12,7 @@ interface PageHeaderProps {
 
 export const PageHeader = ({ title, subtitle, eyebrow, icon: Icon, actions, children }: PageHeaderProps) => {
   return (
-    <header className="mb-6 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm">
+    <header className="mb-6 overflow-hidden rounded-xl border border-neutral-200 bg-surface shadow-sm">
       <div className="pitch-stripes h-1.5" />
       <div className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex min-w-0 items-center gap-4">

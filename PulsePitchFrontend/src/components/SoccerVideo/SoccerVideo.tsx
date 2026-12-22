@@ -65,7 +65,7 @@ export default function VideoUploader() {
       </button>
       {showModal && streamFrame && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center w-full z-50">
-          <div className="bg-white p-10 rounded-xl max-w-4xl w-full relative shadow-lg">
+          <div className="bg-surface p-10 rounded-xl max-w-4xl w-full relative shadow-lg">
             <button onClick={() => {setShowModal(false); setUploading(false)}} className="absolute mb-10 top-3 right-3 text-neutral-500 hover:text-black text-xl">
               <X/>
             </button>

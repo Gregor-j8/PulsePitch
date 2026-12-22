@@ -3,7 +3,7 @@ import { InputProps, SelectProps, TextareaProps } from '../../types';
 
 const fieldStyles = (hasError: boolean, className: string) =>
   [
-    'w-full px-4 py-2 rounded-lg border bg-white text-neutral-900',
+    'w-full px-4 py-2 rounded-lg border bg-surface text-neutral-900',
     hasError
       ? 'border-danger-500 focus:ring-danger-500 focus:border-danger-500'
       : 'border-neutral-300 focus:ring-primary-500 focus:border-primary-500',
@@ -77,7 +77,7 @@ export const Select: React.FC<SelectProps> = ({ id, label, error, helperText, op
         {...props}
       >
         {options.map((option) => (
-          <option key={option.value} value={option.value} disabled={option.disabled} className="text-neutral-900 bg-white">
+          <option key={option.value} value={option.value} disabled={option.disabled} className="text-neutral-900 bg-surface">
             {option.label}
           </option>
         ))}

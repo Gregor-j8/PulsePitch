@@ -36,7 +36,7 @@ export const ActivityWidget = ({ }: ActivityWidgetProps) => {
   const { data: activity, isLoading, isError } = useMyActivity();
 
   return (
-    <Card className="p-6 bg-white h-[500px] flex flex-col">
+    <Card className="p-6 bg-surface h-[500px] flex flex-col">
       <div className="mb-6 flex justify-between items-center flex-shrink-0">
         <h2 className="text-lg font-semibold text-neutral-900">Activity</h2>
       </div>
