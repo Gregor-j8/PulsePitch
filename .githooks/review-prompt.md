@@ -26,4 +26,4 @@ VERDICT: PASS
 or
 VERDICT: FAIL
 
-Use VERDICT: FAIL if and only if there is at least one BLOCKING item. The VERDICT line must be the last line.
+Use VERDICT: FAIL if and only if there is at least one BLOCKING item. The VERDICT line must be the last line, written exactly as shown in plain text (no bold, backticks or other markdown). Do not write the words "VERDICT:" anywhere else in your answer.
