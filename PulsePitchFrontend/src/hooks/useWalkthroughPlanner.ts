@@ -2,9 +2,15 @@ import { useQuery, useMutation, useQueryClient, UseQueryResult, UseMutationResul
 import * as api from '../managers/WalkthroughPlannerManager';
 import { WalkthroughPlannerDTO } from '../types';
 
+export const walkthroughKeys = {
+  all: ['walkthroughPlanners'] as const,
+  byFormation: (formationId: number) => ['walkthroughPlanners', 'formation', formationId] as const,
+  detail: (id?: number) => ['walkthroughPlanners', 'detail', id] as const,
+};
+
 export const useGetWalkthroughsByFormationId = (formationId: number): UseQueryResult<WalkthroughPlannerDTO[], Error> => {
   return useQuery({
-    queryKey: ['walkthroughPlanners', formationId],
+    queryKey: walkthroughKeys.byFormation(formationId),
     queryFn: () => api.fetchWalkthroughsByFormationId(formationId),
     enabled: !!formationId,
   });
@@ -12,7 +18,7 @@ export const useGetWalkthroughsByFormationId = (formationId: number): UseQueryRe
 
 export const useGetWalkthroughById = (id?: number): UseQueryResult<WalkthroughPlannerDTO, Error> => {
   return useQuery({
-    queryKey: ['walkthroughPlanners', id],
+    queryKey: walkthroughKeys.detail(id),
     queryFn: () => api.fetchWalkthroughById(id!),
     enabled: !!id,
   });
@@ -24,7 +30,7 @@ export const useCreateWalkthrough = (): UseMutationResult<WalkthroughPlannerDTO,
   return useMutation({
     mutationFn: api.createWalkthrough,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['walkthroughPlanners'] });
+      queryClient.invalidateQueries({ queryKey: walkthroughKeys.all });
     },
   });
 };
@@ -39,9 +45,8 @@ export const useUpdateWalkthrough = (): UseMutationResult<WalkthroughPlannerDTO,
 
   return useMutation({
     mutationFn: ({ id, data }: UpdateWalkthroughVariables) => api.updateWalkthrough(id, data),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['walkthroughPlanners', variables.id] });
-      queryClient.invalidateQueries({ queryKey: ['walkthroughPlanners'] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: walkthroughKeys.all });
     },
   });
 };
@@ -52,7 +57,7 @@ export const useDeleteWalkthrough = (): UseMutationResult<void, Error, number> =
   return useMutation({
     mutationFn: api.deleteWalkthrough,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['walkthroughPlanners'] });
+      queryClient.invalidateQueries({ queryKey: walkthroughKeys.all });
     },
   });
 };

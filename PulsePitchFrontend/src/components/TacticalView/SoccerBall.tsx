@@ -7,7 +7,7 @@ interface SoccerBallProps {
   canManageFormations: boolean
   onMouseDown?: (e: React.MouseEvent) => void
   onTouchStart?: (e: React.TouchEvent) => void
-  ballRef: RefObject<HTMLDivElement | null>
+  ballRef?: RefObject<HTMLDivElement | null>
 }
 
 export const SoccerBall = ({

@@ -7,8 +7,8 @@ export const fetchPlayerTeams = async (): Promise<PlayerTeamDTO[]> => {
   return data;
 };
 
-export const fetchPlayerTeamById = async (id: number): Promise<PlayerTeamDTO> => {
-  const { data } = await axiosClient.get<PlayerTeamDTO>(`/playerteam/${id}`);
+export const fetchPlayerTeamById = async (id: number): Promise<PlayerTeamDTO[]> => {
+  const { data } = await axiosClient.get<PlayerTeamDTO[]>(`/playerteam/${id}`);
   return data;
 };
 

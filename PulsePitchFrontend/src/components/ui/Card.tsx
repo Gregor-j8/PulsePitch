@@ -8,7 +8,7 @@ export const Card: React.FC<CardProps> = memo(({
   onClick,
   ...props
 }) => {
-  const baseStyles = 'bg-white rounded-lg border border-neutral-200 transition-all duration-200';
+  const baseStyles = 'bg-surface rounded-lg border border-neutral-200 transition-all duration-200';
 
   const variantStyles = {
     default: 'shadow-md',

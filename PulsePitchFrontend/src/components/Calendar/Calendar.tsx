@@ -1,508 +1,213 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from "react"
-import FullCalendar from "@fullcalendar/react"
-import dayGridPlugin from "@fullcalendar/daygrid"
-import timeGridPlugin from "@fullcalendar/timegrid"
-import interactionPlugin from "@fullcalendar/interaction"
-import { useFormik } from "formik"
-import * as Yup from "yup"
-import { useCreateTeamEvent, useTeamEvents } from "../../hooks/useEvents"
-import { useTeams } from "../../hooks/useTeams"
-import CreateEventModal from "./CreateEventModal"
-import { EventDetailsModal } from "./EventDetailsModal"
-import EditEventModal from "./EditModal"
-import { CreateGameModal } from "./CreateGameModal"
-import { GameDetailsModals } from "./GameDetailsModal"
-import { useTeamGames } from "../../hooks/UseGames"
-import { GameEditModal } from "./GameEditModal"
-import { Button } from "../ui/Button"
-import { EmptyState } from "../ui"
-import { Calendar as CalendarIcon, Filter } from "lucide-react"
-import { UserProfileDTO } from "../../types"
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import FullCalendar from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import interactionPlugin from "@fullcalendar/interaction";
+import type { DateSelectArg, EventClickArg, EventContentArg } from "@fullcalendar/core";
+import { addMonths, addWeeks, endOfMonth, endOfWeek, format, isSameMonth, max, startOfDay, startOfMonth, startOfWeek } from "date-fns";
+import { CalendarDays, Plus, Trophy } from "lucide-react";
+import { CalendarFilterState, CalendarItem, useCalendarItems } from "../../hooks/useCalendarItems";
+import { UserProfileDTO } from "../../types";
+import { getPreferredTeamId } from "../../utils/teamMembership";
+import { TimeRange, defaultRangeFor, nextFreeRange, toDateTimeInput } from "../../utils/calendar";
+import { Button, Card, EmptyState, PageHeader } from "../ui";
+import { LoadingSpinner } from "../LoadingPage";
+import { AgendaList } from "./AgendaList";
+import { CalendarFilters } from "./CalendarFilters";
+import { CalendarToolbar, CalendarView } from "./CalendarToolbar";
+import { CalendarItemModal } from "./CalendarItemModal";
+import { CreateCalendarItemModal } from "./CreateCalendarItemModal";
 
 interface MyCalendarProps {
   loggedInUser: UserProfileDTO;
-  refreshLoggedInUser: () => Promise<void>;
 }
 
-const eventValidationSchema = Yup.object({
-  title: Yup.string().trim().required('Title is required'),
-  description: Yup.string(),
-  start: Yup.string().required('Start time is required'),
-  end: Yup.string()
-    .required('End time is required')
-    .test('end-after-start', 'End time must be after start time', function(value) {
-      const { start } = this.parent;
-      if (!start || !value) return true;
-      return new Date(value) > new Date(start);
-    }),
-  eventId: Yup.string().required('Event type is required'),
-  teamId: Yup.string().required('Team is required'),
-});
+type OpenPanel = { type: "create"; range: TimeRange } | { type: "details"; itemKey: string } | null;
 
-export default function MyCalendar({loggedInUser, refreshLoggedInUser}: MyCalendarProps) {
-  const { data: calendarEvents } = useTeamEvents(loggedInUser.id)
-  const { data: calenderGames } = useTeamGames(false, (loggedInUser as any).teams?.map((team: any) => team.teamId) ?? [])
-  const { data: allTeams } = useTeams()
-  const createEvent = useCreateTeamEvent()
-  const calendarRef = useRef<FullCalendar>(null)
-  const [showCreateModal, setShowCreateModal] = useState<boolean>(false)
-  const [showCreateGameModal, setshowCreateGameModal] = useState<boolean>(false)
-  const [DetailsModal, setDetailsModal] = useState<boolean>(false)
-  const [GameDetailsModal, setGameDetailsModal] = useState<boolean>(false)
-  const [EditModel, setEditModel] = useState<boolean>(false)
-  const [EditGameModel, setEditGameModel] = useState<boolean>(false)
-  const [chosenEventId, setChosenEventId] = useState<number | null>(null)
-  const [choosenGameId, setchoosenGameId] = useState<number | null>(null)
-  const [StarterFormData, SetStarterFormData] = useState<any>({})
-  const [currentView, setCurrentView] = useState<'dayGridMonth' | 'timeGridWeek' | 'timeGridDay'>('dayGridMonth')
-  const [selectedTeams, setSelectedTeams] = useState<Set<number>>(new Set())
-  const [showEventTypes, setShowEventTypes] = useState<{events: boolean, games: boolean}>({events: true, games: true})
-  const [showMobileFilters, setShowMobileFilters] = useState<boolean>(false)
+const FULLCALENDAR_VIEW: Record<Exclude<CalendarView, "agenda">, string> = {
+  month: "dayGridMonth",
+  week: "timeGridWeek",
+};
 
-  const formik = useFormik({
-    initialValues: {
-      title: '',
-      description: '',
-      start: '',
-      end: '',
-      eventId: '',
-      teamId: '',
-    },
-    validationSchema: eventValidationSchema,
-    onSubmit: (values, { resetForm }) => {
-      const event = {
-        title: values.title,
-        description: values.description,
-        start: values.start,
-        end: values.end,
-        eventId: parseInt(values.eventId),
-        teamId: parseInt(values.teamId),
-      }
-      createEvent.mutate(event)
-      setShowCreateModal(false)
-      resetForm()
-    },
-  })
+const SMALL_SCREEN_QUERY = "(max-width: 767px)";
 
-  const handleEventClick = useCallback((info: string) => {
-      setDetailsModal(true)
-      setChosenEventId(parseInt(info))
-  }, [])
+const initialView = (): CalendarView => (window.matchMedia(SMALL_SCREEN_QUERY).matches ? "agenda" : "month");
 
-  const handleGameClick = useCallback((info: string) => {
-      setGameDetailsModal(true)
-      setchoosenGameId(parseInt(info))
-  }, [])
+const viewTitle = (view: CalendarView, anchor: Date) => {
+  if (view !== "week") return format(anchor, "MMMM yyyy");
+  const weekStart = startOfWeek(anchor);
+  const weekEnd = endOfWeek(anchor);
+  return isSameMonth(weekStart, weekEnd)
+    ? `${format(weekStart, "d")} – ${format(weekEnd, "d MMMM yyyy")}`
+    : `${format(weekStart, "d MMM")} – ${format(weekEnd, "d MMM yyyy")}`;
+};
+
+const renderEventContent = (arg: EventContentArg) => (
+  <div className="flex min-w-0 items-center gap-1 overflow-hidden px-1">
+    {arg.event.extendedProps.kind === "game" && <Trophy className="h-3 w-3 flex-shrink-0" />}
+    {!arg.event.allDay && arg.timeText && <span className="flex-shrink-0 opacity-80">{arg.timeText}</span>}
+    <span className="truncate font-medium">{arg.event.title}</span>
+  </div>
+);
+
+export default function MyCalendar({ loggedInUser }: MyCalendarProps) {
+  const calendarRef = useRef<FullCalendar>(null);
+  const [view, setView] = useState<CalendarView>(initialView);
+  const [anchorDate, setAnchorDate] = useState(() => new Date());
+  const [filters, setFilters] = useState<CalendarFilterState>({ teamIds: new Set(), kind: "all" });
+  const [openPanel, setOpenPanel] = useState<OpenPanel>(null);
+
+  const { teams, items, hasAnyItems, isLoading } = useCalendarItems(loggedInUser, filters);
+  const staffTeams = useMemo(() => teams.filter((team) => team.isStaff), [teams]);
+  const canCreate = staffTeams.length > 0;
 
   useEffect(() => {
-    console.log("Refreshing user data in Calendar component")
-    const refreshUser = async () => {
-    await refreshLoggedInUser();
-    }
-    refreshUser()
-  },[])
+    if (view === "agenda") return;
+    calendarRef.current?.getApi().changeView(FULLCALENDAR_VIEW[view], anchorDate);
+  }, [view, anchorDate]);
 
-  const hasEvents = (calendarEvents && calendarEvents.length > 0) || (calenderGames && calenderGames.length > 0);
+  const step = (direction: 1 | -1) =>
+    setAnchorDate((date) => (view === "week" ? addWeeks(date, direction) : addMonths(date, direction)));
 
-  const userTeams = useMemo(() => {
-    return (loggedInUser as any).teams?.map((team: any) => {
-      const teamData = allTeams?.find((t: any) => t.id === parseInt(team.teamId));
-      return {
-        id: parseInt(team.teamId),
-        name: teamData?.name || 'Unknown Team'
-      };
-    }) ?? [];
-  }, [loggedInUser, allTeams]);
+  const createTeamId = useMemo(() => {
+    const isStaffOn = (teamId?: number) => staffTeams.some((team) => team.id === teamId);
+    const [onlyFilteredTeam] = filters.teamIds.size === 1 ? [...filters.teamIds] : [];
+    if (isStaffOn(onlyFilteredTeam)) return onlyFilteredTeam;
+    const preferred = getPreferredTeamId(loggedInUser);
+    return isStaffOn(preferred) ? preferred : staffTeams[0]?.id;
+  }, [filters.teamIds, staffTeams, loggedInUser]);
 
-  const formattedEvents = useMemo(() => {
-    const gameEvents = (calenderGames ?? [])
-      .filter(game => {
-        if (!showEventTypes.games) return false;
-        if (selectedTeams.size === 0) return true;
-        const homeId = game.homeTeamId;
-        const awayId = game.awayTeamId;
-        return (homeId !== undefined && selectedTeams.has(homeId)) || (awayId !== undefined && selectedTeams.has(awayId));
-      })
-      .map(game => ({
-        id: game.id.toString(),
-        title: `${game.homeTeam?.name} vs ${game.awayTeam?.name}`,
-        start: game.start,
-        end: game.end,
-        color: '#10b981',
-        extendedProps: { type: 'game' }
-      }));
+  const agendaItems = useMemo(() => {
+    const monthStart = startOfMonth(anchorDate);
+    const from = isSameMonth(anchorDate, new Date()) ? max([monthStart, startOfDay(new Date())]) : monthStart;
+    const to = endOfMonth(anchorDate);
+    return items.filter((item) => item.end >= from && item.start <= to);
+  }, [items, anchorDate]);
 
-    const calEvents = (calendarEvents ?? [])
-      .filter(event => {
-        if (!showEventTypes.events) return false;
-        if (selectedTeams.size === 0) return true;
-        return event.teamId !== undefined && selectedTeams.has(event.teamId);
-      })
-      .map(event => ({
-        id: event.id.toString(),
-        title: event.title,
-        start: event.start,
-        end: event.end,
-        color: '#3b82f6',
-        extendedProps: { type: 'calendarEvent' }
-      }));
+  const calendarEvents = useMemo(
+    () =>
+      items.map((item) => ({
+        id: item.key,
+        title: item.title,
+        start: item.start,
+        end: item.end,
+        backgroundColor: item.team.color,
+        borderColor: item.team.color,
+        extendedProps: { kind: item.kind },
+      })),
+    [items]
+  );
 
-    return [...gameEvents, ...calEvents];
-  }, [calenderGames, calendarEvents, selectedTeams, showEventTypes]);
+  const openDetails = (item: CalendarItem) => setOpenPanel({ type: "details", itemKey: item.key });
 
-  const toggleTeamFilter = (teamId: number) => {
-    setSelectedTeams(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(teamId)) {
-        newSet.delete(teamId);
-      } else {
-        newSet.add(teamId);
-      }
-      return newSet;
-    });
+  const handleSelect = (selection: DateSelectArg) => {
+    selection.view.calendar.unselect();
+    const range = selection.allDay
+      ? defaultRangeFor(selection.start, true)
+      : { start: toDateTimeInput(selection.start), end: toDateTimeInput(selection.end) };
+    setOpenPanel({ type: "create", range });
   };
 
+  const handleEventClick = (click: EventClickArg) => {
+    setOpenPanel({ type: "details", itemKey: click.event.id });
+  };
+
+  const openItem = openPanel?.type === "details" ? items.find((item) => item.key === openPanel.itemKey) : undefined;
+
+  if (teams.length === 0) {
+    return (
+      <>
+        <PageHeader title="Calendar" subtitle="Training, events and matches for all your teams" icon={CalendarDays} />
+        <Card>
+          <EmptyState
+            icon={CalendarDays}
+            title="Join a team to see its schedule"
+            description="Events and matches from your teams show up here."
+          />
+          <div className="pb-8 text-center">
+            <Link to="/teams" className="font-medium text-primary-700 hover:underline">
+              Find a team
+            </Link>
+          </div>
+        </Card>
+      </>
+    );
+  }
+
   return (
-    <div className="w-full max-w-7xl mx-auto p-2 overflow-x-hidden">
-      <div className="mb-4 space-y-4">
-        <div className="flex flex-wrap justify-between items-center gap-4">
-          <h1 className="text-2xl font-bold text-neutral-900">Calendar</h1>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setShowMobileFilters(!showMobileFilters)}
-              className="lg:hidden px-3 py-2 rounded-md border border-neutral-300 hover:bg-neutral-50 transition-colors"
-            >
-              <Filter className="w-4 h-4 text-neutral-600" />
-            </button>
-            <Button variant="primary" size="sm" onClick={() => setShowCreateModal(true)}>
-              Create Event
+    <>
+      <PageHeader
+        title="Calendar"
+        subtitle="Training, events and matches for all your teams"
+        icon={CalendarDays}
+        actions={
+          canCreate && (
+            <Button size="sm" onClick={() => setOpenPanel({ type: "create", range: nextFreeRange() })}>
+              <Plus className="mr-1 h-4 w-4" />
+              New
             </Button>
-            <Button variant="success" size="sm" onClick={() => setshowCreateGameModal(true)}>
-              Create Game
-            </Button>
-          </div>
-        </div>
+          )
+        }
+      />
 
-        <div className="flex items-center gap-4 flex-wrap">
-          <div className="flex gap-1 bg-neutral-100 rounded-lg p-1">
-            <button
-              onClick={() => {
-                setCurrentView('dayGridMonth');
-                calendarRef.current?.getApi().changeView('dayGridMonth');
-              }}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
-                currentView === 'dayGridMonth'
-                  ? 'bg-white text-neutral-900 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              Month
-            </button>
-            <button
-              onClick={() => {
-                setCurrentView('timeGridWeek');
-                calendarRef.current?.getApi().changeView('timeGridWeek');
-              }}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
-                currentView === 'timeGridWeek'
-                  ? 'bg-white text-neutral-900 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              Week
-            </button>
-            <button
-              onClick={() => {
-                setCurrentView('timeGridDay');
-                calendarRef.current?.getApi().changeView('timeGridDay');
-              }}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
-                currentView === 'timeGridDay'
-                  ? 'bg-white text-neutral-900 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              Day
-            </button>
-          </div>
-
-          <div className="flex gap-4 text-sm">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded bg-[#10b981]" />
-              <span className="text-neutral-600">Games</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded bg-[#3b82f6]" />
-              <span className="text-neutral-600">Events</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {showMobileFilters && (
-        <div className="lg:hidden mb-4 bg-white rounded-lg border border-neutral-200 p-4 space-y-4">
-          <div>
-            <h3 className="font-semibold text-neutral-900 mb-3">Filter by Type</h3>
-            <div className="space-y-2">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showEventTypes.events}
-                  onChange={(e) => setShowEventTypes(prev => ({...prev, events: e.target.checked}))}
-                  className="rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
-                />
-                <span className="text-sm text-neutral-700">Events</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showEventTypes.games}
-                  onChange={(e) => setShowEventTypes(prev => ({...prev, games: e.target.checked}))}
-                  className="rounded border-neutral-300 text-green-600 focus:ring-green-500"
-                />
-                <span className="text-sm text-neutral-700">Games</span>
-              </label>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="font-semibold text-neutral-900 mb-3">Filter by Team</h3>
-            <div className="space-y-2">
-              {userTeams.map((team: any) => (
-                <label key={team.id} className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={selectedTeams.has(team.id)}
-                    onChange={() => toggleTeamFilter(team.id)}
-                    className="rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <span className="text-sm text-neutral-700">{team.name}</span>
-                </label>
-              ))}
-              {userTeams.length === 0 && (
-                <p className="text-sm text-neutral-500">No teams available</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!hasEvents ? (
-        <EmptyState
-          icon={CalendarIcon}
-          title="No Events or Games Scheduled"
-          description="Get started by creating your first event or scheduling a game with another team."
-          actionLabel="Create Event"
-          onAction={() => setShowCreateModal(true)}
+      <div className="space-y-4">
+        <CalendarToolbar
+          title={viewTitle(view, anchorDate)}
+          view={view}
+          onViewChange={setView}
+          onPrevious={() => step(-1)}
+          onNext={() => step(1)}
+          onToday={() => setAnchorDate(new Date())}
         />
-      ) : (
-        <div className="flex flex-col lg:flex-row gap-6">
-          <aside className="hidden lg:block w-64 space-y-4 flex-shrink-0">
-            <div className="bg-white rounded-lg border border-neutral-200 p-4">
-              <h3 className="font-semibold text-neutral-900 mb-3">Filter by Type</h3>
-              <div className="space-y-2">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showEventTypes.events}
-                    onChange={(e) => setShowEventTypes(prev => ({...prev, events: e.target.checked}))}
-                    className="rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <span className="text-sm text-neutral-700">Events</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showEventTypes.games}
-                    onChange={(e) => setShowEventTypes(prev => ({...prev, games: e.target.checked}))}
-                    className="rounded border-neutral-300 text-green-600 focus:ring-green-500"
-                  />
-                  <span className="text-sm text-neutral-700">Games</span>
-                </label>
-              </div>
-            </div>
+        <CalendarFilters teams={teams} filters={filters} onChange={setFilters} />
 
-            <div className="bg-white rounded-lg border border-neutral-200 p-4">
-              <h3 className="font-semibold text-neutral-900 mb-3">Filter by Team</h3>
-              <div className="space-y-2">
-                {userTeams.map((team: any) => (
-                  <label key={team.id} className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={selectedTeams.has(team.id)}
-                      onChange={() => toggleTeamFilter(team.id)}
-                      className="rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <span className="text-sm text-neutral-700">{team.name}</span>
-                  </label>
-                ))}
-                {userTeams.length === 0 && (
-                  <p className="text-sm text-neutral-500">No teams available</p>
-                )}
-              </div>
-            </div>
-          </aside>
+        {!isLoading && !hasAnyItems && (
+          <p className="rounded-lg border border-dashed border-neutral-300 bg-surface px-4 py-3 text-sm text-neutral-600">
+            {canCreate
+              ? "Nothing scheduled yet. Click any day, or the New button, to add an event or match."
+              : "Nothing scheduled for your teams yet."}
+          </p>
+        )}
 
-          <div className="flex-1 bg-white rounded-lg border border-neutral-200 p-4 overflow-hidden">
-            <style>{`
-              .fc {
-                font-family: inherit;
-              }
-              .fc .fc-button-primary {
-                background-color: #3b82f6;
-                border-color: #3b82f6;
-                padding: 0.5rem 1rem;
-                border-radius: 0.5rem;
-                font-weight: 500;
-              }
-              .fc .fc-button-primary:hover {
-                background-color: #2563eb;
-                border-color: #2563eb;
-              }
-              .fc .fc-button-primary:disabled {
-                background-color: #93c5fd;
-                border-color: #93c5fd;
-              }
-              .fc .fc-toolbar-title {
-                font-size: 1.5rem;
-                font-weight: 600;
-                color: #171717;
-              }
-              .fc .fc-col-header-cell {
-                background-color: #f5f5f5;
-                font-weight: 600;
-                text-transform: uppercase;
-                font-size: 0.75rem;
-                padding: 0.75rem 0.5rem;
-                color: #525252;
-              }
-              .fc .fc-daygrid-day-number {
-                padding: 0.5rem;
-                font-weight: 500;
-                color: #171717;
-              }
-              .fc .fc-daygrid-day.fc-day-today {
-                background-color: #eff6ff !important;
-              }
-              .fc .fc-daygrid-day.fc-day-today .fc-daygrid-day-number {
-                color: #2563eb;
-                font-weight: 700;
-              }
-              .fc-event {
-                border-radius: 0.375rem;
-                border: none;
-                padding: 0.25rem 0.5rem;
-                font-size: 0.875rem;
-                cursor: pointer;
-                transition: opacity 0.2s;
-              }
-              .fc-event:hover {
-                opacity: 0.8;
-              }
-              .fc-event-title {
-                font-weight: 500;
-              }
-              .fc-daygrid-event-dot {
-                display: none;
-              }
-              .fc .fc-timegrid-slot {
-                height: 3rem;
-              }
-              .fc .fc-timegrid-event {
-                border-radius: 0.375rem;
-                border-left-width: 3px;
-              }
-            `}</style>
+        <Card className="overflow-hidden p-2 sm:p-4">
+          {isLoading ? (
+            <LoadingSpinner label="Loading calendar..." />
+          ) : view === "agenda" ? (
+            <AgendaList items={agendaItems} onOpen={openDetails} emptyMessage={`Nothing scheduled for ${format(anchorDate, "MMMM")}.`} />
+          ) : (
             <FullCalendar
               ref={calendarRef}
               plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-              initialView={currentView}
-              headerToolbar={{
-                left: 'prev,next today',
-                center: 'title',
-                right: '',
-              }}
-              events={formattedEvents}
+              initialView={FULLCALENDAR_VIEW[view]}
+              initialDate={anchorDate}
+              headerToolbar={false}
+              events={calendarEvents}
+              eventContent={renderEventContent}
+              eventClick={handleEventClick}
               eventDisplay="block"
-              eventClick={(e) => {
-                const event = e.event;
-                const type = event.extendedProps.type;
-                if (type === 'game') {
-                  handleGameClick(event._def.publicId);
-                } else {
-                  handleEventClick(event._def.publicId);
-                }
-              }}
-              select={(info) => {
-                formik.setValues({
-                  ...formik.values,
-                  start: info.startStr,
-                  end: info.endStr,
-                });
-                setShowCreateModal(true);
-              }}
-              selectable={true}
+              selectable={canCreate}
+              select={handleSelect}
               editable={false}
-              height="auto"
               dayMaxEvents={3}
-              moreLinkText="more"
+              nowIndicator
+              scrollTime="08:00:00"
+              height={view === "week" ? 720 : "auto"}
             />
-          </div>
-        </div>
-      )}
-      {showCreateModal  && (
-        <CreateEventModal
-          formik={formik}
-          onClose={() => {
-            setShowCreateModal(false)
-            formik.resetForm()
-          }}
-          loggedInUser={loggedInUser}
-          isLoading={createEvent.isPending}
+          )}
+        </Card>
+      </div>
+
+      {openPanel?.type === "create" && (
+        <CreateCalendarItemModal
+          userId={loggedInUser.id}
+          staffTeams={staffTeams}
+          initialTeamId={createTeamId}
+          initialRange={openPanel.range}
+          onClose={() => setOpenPanel(null)}
         />
       )}
-      {DetailsModal && (
-        <EventDetailsModal
-          loggedInUser={loggedInUser}
-          chosenEventId={chosenEventId}
-          setChosenEventId={setChosenEventId}
-          onClose={() => setDetailsModal(false)}
-          setEditModel={setEditModel}
-          SetStarterFormData={SetStarterFormData}
-        />
-      )}
-      {GameDetailsModal && (
-        <GameDetailsModals
-          loggedInUser={loggedInUser}
-          choosenGameId={choosenGameId}
-          setchoosenGameId={setchoosenGameId}
-          onClose={() => setGameDetailsModal(false)}
-          setEditGameModel={setEditGameModel}
-          SetStarterFormData={SetStarterFormData}
-        />
-      )}
-      {EditModel && (
-        <EditEventModal
-          StarterFormData={StarterFormData}
-          chosenEventId={chosenEventId}
-          setChosenEventId={setChosenEventId}
-          onClose={() => setEditModel(false)}
-        />
-      )}
-      {EditGameModel && (
-        <GameEditModal
-          StarterFormData={StarterFormData}
-          choosenGameId={choosenGameId}
-          setChosenGameId={setchoosenGameId}
-          onClose={() => setEditGameModel(false)}
-        />
-      )}
-      {showCreateGameModal  && (
-        <CreateGameModal
-          loggedInUser={loggedInUser}
-          onClose={() => setshowCreateGameModal(false)}
-        />
-      )}
-    </div>
-  )
+      {openItem && <CalendarItemModal key={openItem.key} item={openItem} onClose={() => setOpenPanel(null)} />}
+    </>
+  );
 }

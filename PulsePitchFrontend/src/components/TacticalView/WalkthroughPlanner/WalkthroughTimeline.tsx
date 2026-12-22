@@ -91,7 +91,7 @@ export const WalkthroughTimeline = ({
 
   const containerClass = embedded
     ? ''
-    : 'bg-white border border-neutral-200 rounded-lg p-4 shadow-sm';
+    : 'bg-surface border border-neutral-200 rounded-lg p-4 shadow-sm';
 
   return (
     <div className={containerClass}>
@@ -112,7 +112,7 @@ export const WalkthroughTimeline = ({
         onMouseLeave={handleMouseUp}
         className="cursor-pointer"
       >
-        <rect width="100%" height={totalHeight} fill="#F9FAFB" />
+        <rect width="100%" height={totalHeight} style={{ fill: "var(--color-neutral-50)" }} />
 
         {stepBoundaries.length > 1 && (
           <g className="step-backgrounds">
@@ -124,14 +124,14 @@ export const WalkthroughTimeline = ({
                   width={boundary.endX - boundary.startX}
                   height={totalHeight - headerHeight}
                   fill={boundary.color}
-                  opacity={0.5}
+                  className="opacity-50 dark:opacity-15"
                 />
                 <line
                   x1={boundary.startX}
                   y1={0}
                   x2={boundary.startX}
                   y2={totalHeight}
-                  stroke="#94A3B8"
+                  style={{ stroke: "var(--color-neutral-400)" }}
                   strokeWidth={2}
                   strokeDasharray="4,2"
                 />
@@ -140,7 +140,7 @@ export const WalkthroughTimeline = ({
                   y={headerHeight - 5}
                   fontSize="10"
                   fontWeight="600"
-                  fill="#475569"
+                  style={{ fill: "var(--color-neutral-600)" }}
                 >
                   Step {boundary.step}
                 </text>
@@ -159,7 +159,7 @@ export const WalkthroughTimeline = ({
                   y1={0}
                   x2={x}
                   y2={totalHeight}
-                  stroke="#E5E7EB"
+                  style={{ stroke: "var(--color-neutral-200)" }}
                   strokeWidth={idx % 5 === 0 ? 2 : 1}
                 />
                 {idx % 5 === 0 && (
@@ -168,7 +168,7 @@ export const WalkthroughTimeline = ({
                     y={headerHeight - 10}
                     textAnchor="middle"
                     fontSize="10"
-                    fill="#6B7280"
+                    style={{ fill: "var(--color-neutral-500)" }}
                   >
                     {formatTime(t)}
                   </text>
@@ -189,14 +189,14 @@ export const WalkthroughTimeline = ({
                 y={y}
                 width="100%"
                 height={laneHeight}
-                fill={idx % 2 === 0 ? '#FFFFFF' : '#F9FAFB'}
+                style={{ fill: idx % 2 === 0 ? "var(--color-surface)" : "var(--color-neutral-50)" }}
               />
 
               <text
                 x={5}
                 y={y + laneHeight / 2 + 4}
                 fontSize="12"
-                fill="#374151"
+                style={{ fill: "var(--color-neutral-700)" }}
                 fontWeight="500"
               >
                 {player.name || `Player ${player.positionId}`}
@@ -212,7 +212,7 @@ export const WalkthroughTimeline = ({
                     cy={y + laneHeight / 2}
                     r={4}
                     fill={playerWalkthrough.color || player.color}
-                    stroke="#FFFFFF"
+                    style={{ stroke: "var(--color-surface)" }}
                     strokeWidth={2}
                     onClick={(e) => {
                       e.stopPropagation();

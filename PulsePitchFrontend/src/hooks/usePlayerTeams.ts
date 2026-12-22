@@ -10,9 +10,9 @@ export const usePlayerTeams = (): UseQueryResult<PlayerTeamDTO[], Error> => {
   });
 };
 
-export const useGetPlayersFromTeam = (id?: number): UseQueryResult<PlayerTeamDTO, Error> => {
+export const useGetPlayersFromTeam = (id?: number): UseQueryResult<PlayerTeamDTO[], Error> => {
   return useQuery({
-    queryKey: ['playerTeam', id],
+    queryKey: ['playerTeam', 'team', id],
     queryFn: () => fetchPlayerTeamById(id!),
     enabled: !!id,
   });
@@ -20,7 +20,7 @@ export const useGetPlayersFromTeam = (id?: number): UseQueryResult<PlayerTeamDTO
 
 export const useCurrentPlayerTeam = (id?: number): UseQueryResult<AxiosResponse<GetTeamsByPlayerIdDTO[]>, Error> => {
   return useQuery({
-    queryKey: ['playerTeam', id],
+    queryKey: ['playerTeam', 'player', id],
     queryFn: () => getCurrentPlayerTeams(id!),
     enabled: !!id,
   });
@@ -47,9 +47,9 @@ export const useEditPlayerTeam = (): UseMutationResult<PlayerTeamDTO, Error, Edi
 
   return useMutation({
     mutationFn: ({ id, data }: EditPlayerTeamVariables) => editPlayerTeam(id, data),
-    onSuccess: (_, variables) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['playerTeams'] });
-      queryClient.invalidateQueries({ queryKey: ['playerTeam', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['playerTeam'] });
     },
   });
 };

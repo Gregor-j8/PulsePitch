@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useCreateTeam } from "../../hooks/useTeams"
 import { useNavigate } from "react-router-dom"
+import { toast } from "react-toastify"
 import { Modal, ModalBody, ModalFooter } from "../ui/Modal"
 import { Button } from "../ui/Button"
 import { Input } from "../ui/Input"
@@ -9,6 +10,7 @@ import { UserProfileDTO } from "../../types"
 interface CreateTeamModalProps {
     loggedInUser: UserProfileDTO;
     onClose: () => void;
+    onJoined: () => Promise<void> | void;
 }
 
 interface TeamErrors {
@@ -16,8 +18,8 @@ interface TeamErrors {
     code?: string;
 }
 
-export const CreateTeamModal = ({ loggedInUser, onClose }: CreateTeamModalProps) => {
-    const Navigate = useNavigate()
+export const CreateTeamModal = ({ loggedInUser, onClose, onJoined }: CreateTeamModalProps) => {
+    const navigate = useNavigate()
     const [name, setName] = useState<string>('')
     const [code, setCode] = useState<string>('')
     const [errors, setErrors] = useState<TeamErrors>({})
@@ -48,8 +50,14 @@ export const CreateTeamModal = ({ loggedInUser, onClose }: CreateTeamModalProps)
         createTeam.mutate(
             { name, joinCode: code, loggedInUserId: loggedInUser.id } as any,
             {
-                onSuccess: () => {
-                    Navigate("/")
+                onSuccess: async (createdTeam) => {
+                    await onJoined()
+                    toast.success(`${name} is ready to go!`)
+                    onClose()
+                    navigate(createdTeam?.id ? `/teams/${createdTeam.id}` : "/")
+                },
+                onError: () => {
+                    toast.error("Couldn't create the team. The name or code may already be taken.")
                 },
             })}
 

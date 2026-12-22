@@ -24,7 +24,7 @@ export const logout = (): Promise<Response> => {
 
 export const tryGetLoggedInUser = (): Promise<UserProfileDTO | null> => {
   return fetch(_apiUrl + "/me").then((res) => {
-    return res.status === 401 ? Promise.resolve(null) : res.json();
+    return res.ok ? res.json() : null;
   });
 };
 

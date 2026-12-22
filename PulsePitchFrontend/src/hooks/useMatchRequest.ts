@@ -4,7 +4,7 @@ import { MatchRequestDTO, CreateMatchRequestDTO, MatchResponseDTO } from '../typ
 
 export const useUserMatchRequests = (userId?: number): UseQueryResult<MatchRequestDTO[], Error> => {
   return useQuery({
-    queryKey: ['matchrequests', userId],
+    queryKey: ['matchrequests', 'user', userId],
     queryFn: () => fetchUserMatchRequest(userId!),
     enabled: userId !== undefined && userId !== null,
   });
@@ -12,7 +12,7 @@ export const useUserMatchRequests = (userId?: number): UseQueryResult<MatchReque
 
 export const useMatchRequestByRoom = (roomId?: number): UseQueryResult<MatchRequestDTO, Error> => {
   return useQuery({
-    queryKey: ['matchrequests', roomId],
+    queryKey: ['matchrequests', 'room', roomId],
     queryFn: () => fetchMatchRequestByRoomId(roomId!),
     enabled: !!roomId,
     refetchInterval: 5000
