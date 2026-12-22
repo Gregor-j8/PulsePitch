@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+ZERO_SHA="0000000000000000000000000000000000000000"
+EMPTY_TREE="$(git hash-object -t tree /dev/null)"
+REVIEW_TIMEOUT_SECONDS=600
+MAX_DIFF_BYTES=200000
+
+remote_name="$1"
+blocked=0
+
+fail() {
+  echo "PRE-PUSH BLOCKED: $1" >&2
+  blocked=1
+}
+
+find_base() {
+  local local_sha="$1" remote_sha="$2"
+  if [ "$remote_sha" != "$ZERO_SHA" ] && git cat-file -e "$remote_sha" 2>/dev/null; then
+    echo "$remote_sha"
+    return
+  fi
+  local merge_base
+  merge_base="$(git merge-base "$local_sha" "$remote_name/main" 2>/dev/null)"
+  echo "${merge_base:-$EMPTY_TREE}"
+}
+
+commit_range() {
+  local base="$1" local_sha="$2"
+  if [ "$base" = "$EMPTY_TREE" ]; then echo "$local_sha"; else echo "$base..$local_sha"; fi
+}
+
+check_secret_filenames() {
+  local range="$1" bad_files
+  bad_files="$(git log --diff-filter=AMR --name-only --format= "$range" | sort -u | grep -iE \
+    '(^|/)\.env(\.[^/]*)?$|\.pem$|\.key$|\.pfx$|\.p12$|(^|/)id_(rsa|dsa|ecdsa|ed25519)$|(^|/)credentials\.json$|(^|/)secrets?\.json$' \
+    | grep -viE '\.env\.(example|sample|template)$')"
+  if [ -n "$bad_files" ]; then
+    fail "these files look like secrets and must not be pushed (remove them from the commits and add them to .gitignore):"
+    echo "$bad_files" | sed 's/^/  - /' >&2
+  fi
+}
+
+check_secret_contents() {
+  local range="$1"
+  if ! command -v gitleaks >/dev/null 2>&1; then
+    fail "gitleaks is not installed, so secret contents can't be scanned. Install it: winget install gitleaks"
+    return
+  fi
+  if ! gitleaks git --log-opts="$range" --redact --no-banner >&2; then
+    fail "gitleaks found secrets in the commits being pushed (see report above). Remove them from history, not just the latest commit, and rotate any real keys."
+  fi
+}
+
+run_ai_review() {
+  local base="$1" local_sha="$2" diff review verdict
+  if ! command -v claude >/dev/null 2>&1; then
+    fail "claude CLI not found, so the code review can't run."
+    return
+  fi
+  diff="$(git diff "$base" "$local_sha")"
+  if [ -z "$diff" ]; then return; fi
+  if [ "${#diff}" -gt "$MAX_DIFF_BYTES" ]; then
+    echo "pre-push: diff is ${#diff} bytes, reviewing only the first $MAX_DIFF_BYTES." >&2
+    diff="${diff:0:$MAX_DIFF_BYTES}"
+  fi
+
+  echo "pre-push: running AI code review (up to ${REVIEW_TIMEOUT_SECONDS}s)..." >&2
+  review="$(printf '%s' "$diff" | timeout "$REVIEW_TIMEOUT_SECONDS" claude -p --tools "" -- "$(cat "$HOOK_DIR/review-prompt.md")")"
+  local status=$?
+  if [ $status -ne 0 ]; then
+    fail "AI review did not complete (exit $status). Is claude logged in? Fix and push again."
+    return
+  fi
+
+  echo "$review" >&2
+  verdict="$(echo "$review" | grep -oE 'VERDICT: (PASS|FAIL)' | tail -n 1)"
+  case "$verdict" in
+    "VERDICT: PASS") ;;
+    "VERDICT: FAIL") fail "AI review found blocking issues (listed above). Fix every BLOCKING item, commit, and push again." ;;
+    *) fail "AI review returned no VERDICT line, so the result can't be trusted. Push again to retry." ;;
+  esac
+}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$local_sha" = "$ZERO_SHA" ]; then continue; fi
+  base="$(find_base "$local_sha" "$remote_sha")"
+  range="$(commit_range "$base" "$local_sha")"
+  echo "pre-push: checking $local_ref -> $remote_ref ($range)" >&2
+
+  check_secret_filenames "$range"
+  check_secret_contents "$range"
+  if [ $blocked -eq 0 ]; then run_ai_review "$base" "$local_sha"; fi
+done
+
+if [ $blocked -ne 0 ]; then
+  echo "" >&2
+  echo "Push rejected. Fix the issues above, commit, and push again. Do not use --no-verify." >&2
+  exit 1
+fi
+echo "pre-push: all checks passed." >&2
+exit 0
