@@ -13,6 +13,7 @@ import Layout from "./Layout/Layout";
 import { LoggedInUserProps } from "../types";
 import { Dashboard } from "./Dashboard";
 import { BrowseTeams } from "./Teams/BrowseTeams";
+import { DrillLibrary } from "./Drills/DrillLibrary";
 
 export default function ApplicationViews({loggedInUser, setLoggedInUser, refreshLoggedInUser}: LoggedInUserProps) {
   
@@ -34,6 +35,16 @@ export default function ApplicationViews({loggedInUser, setLoggedInUser, refresh
           <AuthorizedRoute loggedInUser={loggedInUser} roles={["Player", "Coach"]}>
             <Layout variant="default">
               <MyCalendar loggedInUser={loggedInUser!} refreshLoggedInUser={refreshLoggedInUser}/>
+            </Layout>
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="drills"
+        element={
+          <AuthorizedRoute loggedInUser={loggedInUser}>
+            <Layout variant="default">
+              <DrillLibrary loggedInUser={loggedInUser!} />
             </Layout>
           </AuthorizedRoute>
         }

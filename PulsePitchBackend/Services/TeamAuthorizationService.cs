@@ -73,5 +73,12 @@ namespace PulsePitch.Services
             var role = await GetUserRoleForTeam(teamId, identityUserId);
             return role == "Manager" || role == "Coach";
         }
+
+        public async Task<bool> CanManageDrills(int teamId, string identityUserId)
+        {
+            if (await IsAdmin(identityUserId)) return true;
+            var role = await GetUserRoleForTeam(teamId, identityUserId);
+            return role == "Manager" || role == "Coach";
+        }
     }
 }

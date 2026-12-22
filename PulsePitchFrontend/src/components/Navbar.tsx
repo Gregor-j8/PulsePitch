@@ -48,6 +48,7 @@ export default function NavBar({ loggedInUser, setLoggedInUser }: NavBarProps) {
             <div className="hidden lg:flex space-x-6 items-center">
               <RRNavLink to="/home" className="text-gray-700 hover:text-blue-600">Join Team</RRNavLink>
               <RRNavLink to="/team" className="text-gray-700 hover:text-blue-600">Team</RRNavLink>
+              <RRNavLink to="/drills" className="text-gray-700 hover:text-blue-600">Drills</RRNavLink>
               {loggedInUser.roles?.includes("Coach") && (
                 <>
                   <RRNavLink to="/video" className="text-gray-700 hover:text-blue-600">Video Upload</RRNavLink>
@@ -68,6 +69,7 @@ export default function NavBar({ loggedInUser, setLoggedInUser }: NavBarProps) {
           <RRNavLink to="/home" className="block text-gray-700 hover:text-blue-600" onClick={() => setOpen(false)}>Join Team</RRNavLink>
           <RRNavLink to={`/profile/${loggedInUser.id}`} className="block text-gray-700 hover:text-blue-600" onClick={() => setOpen(false)}>Profile</RRNavLink>
           <RRNavLink to="/team" className="block text-gray-700 hover:text-blue-600" onClick={() => setOpen(false)}>Team</RRNavLink>
+          <RRNavLink to="/drills" className="block text-gray-700 hover:text-blue-600" onClick={() => setOpen(false)}>Drills</RRNavLink>
           {loggedInUser.roles?.includes("Coach") && (
             <>
               <RRNavLink to="/video" className="block text-gray-700 hover:text-blue-600" onClick={() => setOpen(false)}>Video Upload</RRNavLink>
