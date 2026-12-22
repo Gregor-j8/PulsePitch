@@ -224,6 +224,8 @@ export interface KeyframeDTO {
   y: number;
   action?: string;
   step?: number;
+  curveX?: number;
+  curveY?: number;
 }
 
 export interface BallKeyframeDTO {
@@ -258,6 +260,7 @@ export interface WalkthroughEventDTO {
 }
 
 export interface WalkthroughTimelineDTO {
+  schemaVersion?: number;
   duration: number;
   steps?: StepConfigDTO[];
   players: Record<number, PlayerWalkthroughDTO>;

@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useGetFormationsByTeamId } from "../../hooks/useFormation"
 import { PitchComponent } from "./PitchComponent"
+import { FormationWorkspace } from "./Plays/FormationWorkspace"
 import {CreateFormationModal} from "./CreateFormationModal"
 import { FormationPreviewCard } from "./FormationPreviewCard"
 import { Button } from "../ui/Button"
@@ -27,7 +28,12 @@ export const TacticalView = ({loggedInUser}: TacticalViewProps) => {
         <>
           <div className="mt-4">
             {formationId ? (
-              <PitchComponent formationId={formationId} setFormationModal={() => setFormationId(0)} setCreateFormationModal={setCreateFormationModal} setFormationId={setFormationId} canManageFormations={canManageFormations} />
+              <FormationWorkspace
+                key={formationId}
+                formationId={formationId}
+                canManagePlays={canManageFormations}
+                board={<PitchComponent formationId={formationId} setFormationModal={() => setFormationId(0)} setCreateFormationModal={setCreateFormationModal} setFormationId={setFormationId} canManageFormations={canManageFormations} />}
+              />
             ) : createFormationModal ? (
               <CreateFormationModal loggedInUser={loggedInUser} setFormationModal={() => {}} setCreateFormationModal={setCreateFormationModal} setFormationId={setFormationId}/>
             ) : (

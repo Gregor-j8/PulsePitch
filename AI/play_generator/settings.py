@@ -1,0 +1,7 @@
+OLLAMA_URL = "http://localhost:11434"
+MODEL = "qwen3-coder:30b"
+
+TEMPERATURE = 0.2
+NUM_CTX = 8192
+
+REQUEST_TIMEOUT_SECONDS = 300
