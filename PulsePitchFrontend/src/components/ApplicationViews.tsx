@@ -7,6 +7,7 @@ import MyCalendar from "./Calendar/Calendar";
 import { Profile } from "./Profile/Profile";
 import { TacticalView } from "./TacticalView/TacticalView";
 import { FormationEditorPage } from "./TacticalView/FormationEditorPage";
+import { DrillLibrary } from "./Drills/DrillLibrary";
 import { Inbox } from "./Inbox/Inbox";
 import { Dashboard } from "./Dashboard";
 import { FindTeam } from "./Teams/FindTeam";
@@ -59,6 +60,7 @@ export default function ApplicationViews({ loggedInUser, setLoggedInUser, refres
           }
         />
         <Route path="inbox" element={<Inbox loggedInUser={loggedInUser} />} />
+        <Route path="drills" element={<DrillLibrary loggedInUser={loggedInUser} />} />
         <Route path="profile/:id" element={<Profile loggedInUser={loggedInUser} />} />
         <Route
           path="video"

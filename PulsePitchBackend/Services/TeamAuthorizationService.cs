@@ -12,6 +12,7 @@ namespace PulsePitch.Services
     {
         private readonly PulsePitchDbContext _context;
         private readonly UserManager<IdentityUser> _userManager;
+        private const string AcceptedStatus = "accepted";
 
         public TeamAuthorizationService(PulsePitchDbContext context, UserManager<IdentityUser> userManager)
         {
@@ -34,7 +35,9 @@ namespace PulsePitch.Services
             if (userProfile == null) return null;
 
             var playerTeam = await _context.PlayerTeams
-                .FirstOrDefaultAsync(pt => pt.TeamId == teamId && pt.PlayerId == userProfile.Id);
+                .FirstOrDefaultAsync(pt => pt.TeamId == teamId
+                    && pt.PlayerId == userProfile.Id
+                    && (pt.Status == null || pt.Status == AcceptedStatus));
 
             return playerTeam?.Role;
         }
@@ -68,6 +71,13 @@ namespace PulsePitch.Services
         }
 
         public async Task<bool> CanManageFormations(int teamId, string identityUserId)
+        {
+            if (await IsAdmin(identityUserId)) return true;
+            var role = await GetUserRoleForTeam(teamId, identityUserId);
+            return role == "Manager" || role == "Coach";
+        }
+
+        public async Task<bool> CanManageDrills(int teamId, string identityUserId)
         {
             if (await IsAdmin(identityUserId)) return true;
             var role = await GetUserRoleForTeam(teamId, identityUserId);

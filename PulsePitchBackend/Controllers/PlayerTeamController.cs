@@ -67,65 +67,6 @@ public class PlayerTeamController : ControllerBase
         }
     }
 
-    [HttpPost]
-    public async Task<ActionResult> CreateTeams([FromBody] PlayerTeamDTO payerTeamDTO)
-    {
-        try
-        {
-            if (!ModelState.IsValid)
-                return BadRequest(ModelState);
-
-            var userId = User.GetIdentityUserId();
-            if (userId == null)
-                return Unauthorized();
-            if (!await _authService.CanManageRoster(payerTeamDTO.TeamId, userId))
-                return Forbid();
-
-            PlayerTeam playerteam = _mapper.Map<PlayerTeam>(payerTeamDTO);
-            await _playerTeamRepo.CreatePlayerTeams(playerteam);
-            return Ok();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error creating player team");
-            return StatusCode(500, new { message = "An error occurred while creating player team" });
-        }
-    }
-
-    [HttpPatch("{id}")]
-    public async Task<ActionResult> EditTeams([FromBody] PlayerTeamDTO PlayerteamDTO, int id)
-    {
-        try
-        {
-            if (!ModelState.IsValid)
-                return BadRequest(ModelState);
-
-            var userId = User.GetIdentityUserId();
-            if (userId == null)
-                return Unauthorized();
-
-            var existing = await _context.PlayerTeams.AsNoTracking().FirstOrDefaultAsync(pt => pt.Id == id);
-            if (existing == null)
-                return NotFound();
-            if (!await _authService.CanManageRoster(existing.TeamId, userId))
-                return Forbid();
-            if (PlayerteamDTO.TeamId == 0)
-                return BadRequest(new { message = "teamId is required" });
-            var movesToAnotherTeam = PlayerteamDTO.TeamId != existing.TeamId;
-            if (movesToAnotherTeam && !await _authService.CanManageRoster(PlayerteamDTO.TeamId, userId))
-                return Forbid();
-
-            PlayerTeam playerTeam = _mapper.Map<PlayerTeam>(PlayerteamDTO);
-            await _playerTeamRepo.UpdatePlayerTeams(id, playerTeam);
-            return Ok();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error editing player team {Id}", id);
-            return StatusCode(500, new { message = "An error occurred while editing player team" });
-        }
-    }
-
     [HttpDelete("{id}")]
     public async Task<ActionResult<PlayerTeamDTO>> DeleteTeams(int id)
     {

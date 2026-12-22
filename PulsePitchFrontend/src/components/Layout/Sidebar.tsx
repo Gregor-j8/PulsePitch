@@ -5,6 +5,7 @@ import {
   Goal,
   Inbox,
   LayoutDashboard,
+  Dumbbell,
   LogOut,
   LucideIcon,
   Search,
@@ -73,6 +74,7 @@ export const Sidebar = ({ loggedInUser, isOpen, onClose, onLogout }: SidebarProp
     { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
     { to: "/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/inbox", label: "Inbox", icon: Inbox },
+    { to: "/drills", label: "Drills", icon: Dumbbell },
     { to: "/teams", label: "Find a Team", icon: Search, end: true },
   ];
 
