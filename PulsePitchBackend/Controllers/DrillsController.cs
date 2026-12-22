@@ -1,8 +1,8 @@
-using System.Security.Claims;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PulsePitch.DTO;
+using PulsePitch.Extensions;
 using PulsePitch.Interfaces;
 using PulsePitch.Models;
 
@@ -39,7 +39,7 @@ public class DrillsController : ControllerBase
     {
         try
         {
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 
@@ -61,7 +61,7 @@ public class DrillsController : ControllerBase
     {
         try
         {
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 
@@ -91,7 +91,7 @@ public class DrillsController : ControllerBase
 
             FillMissingText(drillDTO);
 
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 
@@ -119,7 +119,7 @@ public class DrillsController : ControllerBase
 
             FillMissingText(drillDTO);
 
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 
@@ -148,7 +148,7 @@ public class DrillsController : ControllerBase
     {
         try
         {
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 
@@ -177,7 +177,7 @@ public class DrillsController : ControllerBase
     {
         try
         {
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 
@@ -203,7 +203,7 @@ public class DrillsController : ControllerBase
     {
         try
         {
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.GetIdentityUserId();
             if (userId == null)
                 return Unauthorized();
 

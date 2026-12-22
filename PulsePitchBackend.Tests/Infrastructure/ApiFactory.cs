@@ -1,9 +1,9 @@
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PulsePitch.Controllers;
@@ -23,7 +23,7 @@ public class ApiCollection : ICollectionFixture<ApiFactory>
 public class ApiFactory : WebApplicationFactory<DrillsController>, IAsyncLifetime
 {
     private const string ConnectionStringKey = "PulsePitchDbConnectionString";
-    private readonly string _databaseName = $"pulsepitch_test_{Guid.NewGuid():N}";
+    private readonly string _databaseName = TestDatabase.NewName();
 
     public ApiFactory()
     {
@@ -32,8 +32,7 @@ public class ApiFactory : WebApplicationFactory<DrillsController>, IAsyncLifetim
             ?? throw new InvalidOperationException($"Set {ConnectionStringKey} as an environment variable or backend user secret.");
 
         // The app reads this key while Program.cs runs, so it must be in the environment before the host is built.
-        var testConnectionString = Regex.Replace(baseConnectionString, "(?i)(Database|Db)=[^;]*", $"Database={_databaseName}");
-        Environment.SetEnvironmentVariable(ConnectionStringKey, testConnectionString);
+        Environment.SetEnvironmentVariable(ConnectionStringKey, TestDatabase.PointAt(baseConnectionString, _databaseName));
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -57,6 +56,9 @@ public class ApiFactory : WebApplicationFactory<DrillsController>, IAsyncLifetim
         await using (var scope = Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PulsePitchDbContext>();
+            var connectedDatabase = db.Database.GetDbConnection().Database;
+            if (!TestDatabase.IsTestDatabase(connectedDatabase))
+                throw new InvalidOperationException($"Refusing to drop '{connectedDatabase}': it is not a test database.");
             await db.Database.EnsureDeletedAsync();
         }
         await base.DisposeAsync();

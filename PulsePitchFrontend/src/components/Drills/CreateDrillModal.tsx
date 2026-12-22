@@ -1,20 +1,10 @@
 import { FormEvent, useState } from "react";
 import { toast } from "react-toastify";
-import { AxiosError } from "axios";
+import { isAxiosError } from "axios";
 import { Button, Input, Modal, ModalBody, ModalFooter, Select, Textarea } from "../ui";
 import { UpsertDrillDTO } from "../../types/drills";
 import { useCreateDrill } from "../../hooks/useDrills";
-
-interface ProblemDetails {
-  detail?: string;
-  errors?: Record<string, string[]>;
-}
-
-const describeProblem = (problem: ProblemDetails | undefined): string => {
-  const fieldMessages = Object.values(problem?.errors ?? {}).flat();
-  if (fieldMessages.length > 0) return fieldMessages.join(" ");
-  return problem?.detail ?? "Some fields are invalid.";
-};
+import { getApiErrorMessage } from "../../utils/apiError";
 
 interface CreateDrillModalProps {
   teamId: number;
@@ -57,10 +47,9 @@ export const CreateDrillModal = ({ teamId, categories, onClose }: CreateDrillMod
         onClose();
       },
       onError: (error) => {
-        const response = (error as AxiosError<ProblemDetails>).response;
-        if (response?.status === 403) toast.error("Only this team's coaches and managers can add drills.");
-        else if (response?.status === 400) toast.error(describeProblem(response.data));
-        else toast.error("Couldn't add the drill.");
+        if (isAxiosError(error) && error.response?.status === 403)
+          toast.error("Only this team's coaches and managers can add drills.");
+        else toast.error(getApiErrorMessage(error, "Couldn't add the drill."));
       },
     });
   };
