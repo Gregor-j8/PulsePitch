@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import { ClipboardList, Clock, Play, Plus, Search, Users } from "lucide-react";
-import { Button, Card, EmptyState, Input, Select } from "../ui";
+import { Button, Card, EmptyState, Input, PageHeader, Select, SkeletonRows } from "../ui";
 import { UserProfileDTO } from "../../types";
 import { DrillDTO } from "../../types/drills";
-import { useDrillCategories, useDrills, useMyTeamsForDrills } from "../../hooks/useDrills";
+import { useDrillCategories, useDrills } from "../../hooks/useDrills";
+import { useTeams } from "../../hooks/useTeams";
+import { getActiveMemberships, getPreferredTeamId, getTeamRole, isTeamStaff, rememberTeam } from "../../utils/teamMembership";
 import { DrillDetailModal } from "./DrillDetailModal";
 import { CreateDrillModal } from "./CreateDrillModal";
 import { formatPlayers } from "./drillFormat";
@@ -14,7 +16,7 @@ interface DrillLibraryProps {
 }
 
 export const DrillLibrary = ({ loggedInUser }: DrillLibraryProps) => {
-  const { data: myTeams = [] } = useMyTeamsForDrills(loggedInUser.id);
+  const { data: allTeams = [] } = useTeams();
   const { data: categories = [] } = useDrillCategories();
 
   const [chosenTeamId, setChosenTeamId] = useState<number | undefined>();
@@ -23,7 +25,8 @@ export const DrillLibrary = ({ loggedInUser }: DrillLibraryProps) => {
   const [selectedDrill, setSelectedDrill] = useState<DrillDTO | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-  const teamId = chosenTeamId ?? myTeams[0]?.teamId;
+  const memberships = getActiveMemberships(loggedInUser);
+  const teamId = chosenTeamId ?? getPreferredTeamId(loggedInUser);
   const { data: drills = [], isLoading, isError } = useDrills({ teamId });
 
   const visibleDrills = useMemo(() => {
@@ -35,32 +38,41 @@ export const DrillLibrary = ({ loggedInUser }: DrillLibraryProps) => {
     });
   }, [drills, category, search]);
 
-  const isCoach = loggedInUser.roles?.includes("Coach") || loggedInUser.roles?.includes("Admin");
+  const canManageTeamDrills =
+    teamId !== undefined && (isTeamStaff(getTeamRole(loggedInUser, teamId)) || !!loggedInUser.roles?.includes("Admin"));
 
-  const teamOptions = myTeams.map((pt) => ({ value: pt.teamId, label: pt.team?.name ?? `Team ${pt.teamId}` }));
+  const teamOptions = memberships.map((membership) => ({
+    value: membership.teamId,
+    label: allTeams.find((team) => team.id === membership.teamId)?.name ?? `Team ${membership.teamId}`,
+  }));
   const categoryOptions = [{ value: "", label: "All categories" }, ...categories.map((c) => ({ value: c, label: c }))];
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-neutral-900">Drill Library</h1>
-          <p className="text-neutral-600">Starter drills for everyone, plus drills your team has added.</p>
-        </div>
-        {isCoach && teamId && (
-          <Button onClick={() => setIsCreateOpen(true)}>
-            <Plus className="w-4 h-4 mr-2 inline" />
-            Add team drill
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Drill Library"
+        subtitle="Starter drills for everyone, plus drills your team has added."
+        icon={ClipboardList}
+        actions={
+          canManageTeamDrills && (
+            <Button onClick={() => setIsCreateOpen(true)}>
+              <Plus className="w-4 h-4 mr-2 inline" />
+              Add team drill
+            </Button>
+          )
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {teamOptions.length > 0 && (
           <Select
             label="Team"
             value={teamId ?? ""}
-            onChange={(e) => setChosenTeamId(Number(e.target.value))}
+            onChange={(e) => {
+              const nextTeamId = Number(e.target.value);
+              setChosenTeamId(nextTeamId);
+              rememberTeam(nextTeamId);
+            }}
             options={teamOptions}
           />
         )}
@@ -81,7 +93,7 @@ export const DrillLibrary = ({ loggedInUser }: DrillLibraryProps) => {
         </div>
       </div>
 
-      {isLoading && <p className="text-neutral-600">Loading drills...</p>}
+      {isLoading && <SkeletonRows count={6} label="Loading drills" />}
       {isError && <p className="text-danger-600">Couldn't load drills. Check that you're logged in.</p>}
 
       {!isLoading && !isError && visibleDrills.length === 0 && (
@@ -116,12 +128,12 @@ export const DrillLibrary = ({ loggedInUser }: DrillLibraryProps) => {
                 <div className="flex items-start justify-between gap-2">
                   <h2 className="font-semibold text-neutral-900">{drill.title}</h2>
                   {!drill.isStarter && (
-                    <span className="shrink-0 text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                    <span className="shrink-0 text-xs font-medium px-2 py-0.5 rounded-full bg-accent-100 text-accent-700">
                       Team drill
                     </span>
                   )}
                 </div>
-                <span className="self-start text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                <span className="self-start text-xs font-medium px-2 py-0.5 rounded-full bg-primary-100 text-primary-700">
                   {drill.category}
                 </span>
                 <p className="text-sm text-neutral-600 line-clamp-3">{drill.description}</p>
@@ -144,12 +156,12 @@ export const DrillLibrary = ({ loggedInUser }: DrillLibraryProps) => {
       {selectedDrill && (
         <DrillDetailModal
           drill={selectedDrill}
-          canDelete={!!isCoach && !selectedDrill.isStarter}
+          canDelete={canManageTeamDrills && !selectedDrill.isStarter}
           onClose={() => setSelectedDrill(null)}
         />
       )}
 
-      {isCreateOpen && teamId && (
+      {isCreateOpen && teamId !== undefined && (
         <CreateDrillModal teamId={teamId} categories={categories} onClose={() => setIsCreateOpen(false)} />
       )}
     </div>

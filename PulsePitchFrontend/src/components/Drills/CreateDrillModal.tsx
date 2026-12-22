@@ -5,6 +5,17 @@ import { Button, Input, Modal, ModalBody, ModalFooter, Select, Textarea } from "
 import { UpsertDrillDTO } from "../../types/drills";
 import { useCreateDrill } from "../../hooks/useDrills";
 
+interface ProblemDetails {
+  detail?: string;
+  errors?: Record<string, string[]>;
+}
+
+const describeProblem = (problem: ProblemDetails | undefined): string => {
+  const fieldMessages = Object.values(problem?.errors ?? {}).flat();
+  if (fieldMessages.length > 0) return fieldMessages.join(" ");
+  return problem?.detail ?? "Some fields are invalid.";
+};
+
 interface CreateDrillModalProps {
   teamId: number;
   categories: string[];
@@ -46,10 +57,9 @@ export const CreateDrillModal = ({ teamId, categories, onClose }: CreateDrillMod
         onClose();
       },
       onError: (error) => {
-        const status = (error as AxiosError).response?.status;
-        const body = (error as AxiosError).response?.data;
-        if (status === 403) toast.error("Only this team's coaches and managers can add drills.");
-        else if (status === 400) toast.error(typeof body === "string" ? body : "Some fields are invalid.");
+        const response = (error as AxiosError<ProblemDetails>).response;
+        if (response?.status === 403) toast.error("Only this team's coaches and managers can add drills.");
+        else if (response?.status === 400) toast.error(describeProblem(response.data));
         else toast.error("Couldn't add the drill.");
       },
     });

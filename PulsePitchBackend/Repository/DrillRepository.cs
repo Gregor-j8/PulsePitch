@@ -90,6 +90,9 @@ namespace PulsePitch.Repository
         {
             await using var transaction = await _context.Database.BeginTransactionAsync();
 
+            // Row lock makes concurrent saves of the same plan run one after another instead of colliding on the unique index.
+            await _context.Database.ExecuteSqlInterpolatedAsync($@"SELECT 1 FROM ""TeamEvents"" WHERE ""Id"" = {teamEventId} FOR UPDATE");
+
             // Delete first in its own statement so the unique (TeamEventId, Order) index never sees two rows at once.
             await _context.TeamEventDrills.Where(ted => ted.TeamEventId == teamEventId).ExecuteDeleteAsync();
 

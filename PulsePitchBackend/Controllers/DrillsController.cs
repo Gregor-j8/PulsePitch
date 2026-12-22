@@ -86,9 +86,10 @@ public class DrillsController : ControllerBase
     {
         try
         {
-            var validationError = ValidateDrill(drillDTO);
-            if (validationError != null)
-                return BadRequest(validationError);
+            if (!PassesDrillRules(drillDTO))
+                return ValidationProblem(ModelState);
+
+            FillMissingText(drillDTO);
 
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (userId == null)
@@ -113,9 +114,10 @@ public class DrillsController : ControllerBase
     {
         try
         {
-            var validationError = ValidateDrill(drillDTO);
-            if (validationError != null)
-                return BadRequest(validationError);
+            if (!PassesDrillRules(drillDTO))
+                return ValidationProblem(ModelState);
+
+            FillMissingText(drillDTO);
 
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (userId == null)
@@ -126,7 +128,7 @@ public class DrillsController : ControllerBase
                 return NotFound($"Drill {id} not found");
 
             if (drill.TeamId == null)
-                return BadRequest("Starter drills can't be edited");
+                return Problem(detail: "Starter drills can't be edited", statusCode: StatusCodes.Status400BadRequest);
 
             if (!await _authService.CanManageDrills(drill.TeamId.Value, userId))
                 return Forbid();
@@ -155,7 +157,7 @@ public class DrillsController : ControllerBase
                 return NotFound($"Drill {id} not found");
 
             if (drill.TeamId == null)
-                return BadRequest("Starter drills can't be deleted");
+                return Problem(detail: "Starter drills can't be deleted", statusCode: StatusCodes.Status400BadRequest);
 
             if (!await _authService.CanManageDrills(drill.TeamId.Value, userId))
                 return Forbid();
@@ -201,9 +203,6 @@ public class DrillsController : ControllerBase
     {
         try
         {
-            if (!ModelState.IsValid)
-                return BadRequest(ModelState);
-
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (userId == null)
                 return Unauthorized();
@@ -224,7 +223,7 @@ public class DrillsController : ControllerBase
 
             var unusableIds = requestedIds.Where(id => !usableIds.Contains(id)).Distinct().ToList();
             if (unusableIds.Count > 0)
-                return BadRequest($"These drills don't exist or belong to another team: {string.Join(", ", unusableIds)}");
+                return Problem(detail: $"These drills don't exist or belong to another team: {string.Join(", ", unusableIds)}", statusCode: StatusCodes.Status400BadRequest);
 
             var plan = await _drillRepo.ReplaceSessionPlan(teamEventId, planDTO.Items);
             return Ok(_mapper.Map<List<SessionPlanItemDTO>>(plan));
@@ -236,20 +235,26 @@ public class DrillsController : ControllerBase
         }
     }
 
-    private string? ValidateDrill(UpsertDrillDTO drillDTO)
+    private bool PassesDrillRules(UpsertDrillDTO drillDTO)
     {
-        if (!ModelState.IsValid)
-            return string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
-
         if (!DrillCategories.All.Contains(drillDTO.Category))
-            return $"Category must be one of: {string.Join(", ", DrillCategories.All)}";
+            ModelState.AddModelError(nameof(drillDTO.Category), $"Category must be one of: {string.Join(", ", DrillCategories.All)}");
 
         if (drillDTO.MaxPlayers != null && drillDTO.MaxPlayers < drillDTO.MinPlayers)
-            return "MaxPlayers can't be less than MinPlayers";
+            ModelState.AddModelError(nameof(drillDTO.MaxPlayers), "MaxPlayers can't be less than MinPlayers");
 
-        if (drillDTO.VideoUrl != null && !drillDTO.VideoUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && !drillDTO.VideoUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            return "VideoUrl must start with http:// or https://";
+        if (drillDTO.VideoUrl != null
+            && !drillDTO.VideoUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            && !drillDTO.VideoUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            ModelState.AddModelError(nameof(drillDTO.VideoUrl), "VideoUrl must start with http:// or https://");
 
-        return null;
+        return ModelState.IsValid;
+    }
+
+    private static void FillMissingText(UpsertDrillDTO drillDTO)
+    {
+        drillDTO.Setup ??= string.Empty;
+        drillDTO.CoachingPoints ??= string.Empty;
+        drillDTO.Equipment ??= string.Empty;
     }
 }

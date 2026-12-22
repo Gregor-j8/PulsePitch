@@ -1,6 +1,7 @@
 import { ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
-import { Button, Modal, ModalBody, ModalFooter } from "../ui";
+import { useState } from "react";
+import { Button, ConfirmDialog, Modal, ModalBody, ModalFooter } from "../ui";
 import { DrillDTO } from "../../types/drills";
 import { useDeleteDrill } from "../../hooks/useDrills";
 import { formatPlayers } from "./drillFormat";
@@ -18,15 +19,18 @@ export const DrillDetailModal = ({ drill, canDelete, onClose }: DrillDetailModal
   const deleteDrill = useDeleteDrill();
   const coachingPoints = splitLines(drill.coachingPoints);
   const embedUrl = drill.videoUrl ? getEmbedUrl(drill.videoUrl) : null;
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
   const handleDelete = () => {
-    if (!window.confirm(`Delete "${drill.title}"? It will also be removed from any session plans.`)) return;
     deleteDrill.mutate(drill.id, {
       onSuccess: () => {
         toast.success("Drill deleted");
         onClose();
       },
-      onError: () => toast.error("Couldn't delete the drill. Only this team's coaches and managers can."),
+      onError: () => {
+        setIsConfirmingDelete(false);
+        toast.error("Couldn't delete the drill. Only this team's coaches and managers can.");
+      },
     });
   };
 
@@ -34,10 +38,10 @@ export const DrillDetailModal = ({ drill, canDelete, onClose }: DrillDetailModal
     <Modal isOpen onClose={onClose} title={drill.title} size="lg">
       <ModalBody className="space-y-5">
         <div className="flex flex-wrap gap-2 text-sm">
-          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium">{drill.category}</span>
+          <span className="px-2 py-0.5 rounded-full bg-primary-100 text-primary-700 font-medium">{drill.category}</span>
           <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700">{drill.durationMinutes} min</span>
           <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700">{formatPlayers(drill)}</span>
-          {!drill.isStarter && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Team drill</span>}
+          {!drill.isStarter && <span className="px-2 py-0.5 rounded-full bg-accent-100 text-accent-700">Team drill</span>}
         </div>
 
         <section>
@@ -91,12 +95,21 @@ export const DrillDetailModal = ({ drill, canDelete, onClose }: DrillDetailModal
       </ModalBody>
       <ModalFooter>
         {canDelete && (
-          <Button variant="danger" onClick={handleDelete} loading={deleteDrill.isPending}>
+          <Button variant="danger" onClick={() => setIsConfirmingDelete(true)}>
             <Trash2 className="w-4 h-4 mr-2 inline" /> Delete
           </Button>
         )}
         <Button variant="ghost" onClick={onClose}>Close</Button>
       </ModalFooter>
+      <ConfirmDialog
+        isOpen={isConfirmingDelete}
+        onClose={() => setIsConfirmingDelete(false)}
+        onConfirm={handleDelete}
+        title="Delete drill"
+        message={`Delete "${drill.title}"? It will also be removed from any session plans.`}
+        confirmText="Delete"
+        isLoading={deleteDrill.isPending}
+      />
     </Modal>
   );
 };
