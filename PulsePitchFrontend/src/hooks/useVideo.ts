@@ -1,10 +1,9 @@
-import { postVideo } from "../managers/VideoManagers"
-import { useMutation } from '@tanstack/react-query'
-import { AxiosResponse } from 'axios'
+import { useMutation } from "@tanstack/react-query";
+import { AxiosResponse } from "axios";
+import { postVideo } from "../managers/VideoManagers";
 
-export const useVideo = () => {
-    return useMutation<AxiosResponse | undefined, Error, FormData>({
-        mutationFn: (formData: FormData) => postVideo(formData),
-        mutationKey: ['video']
-    })
-}
+export const useVideo = () =>
+  useMutation<AxiosResponse<{ message?: string }>, Error, FormData>({
+    mutationFn: postVideo,
+    mutationKey: ["video"],
+  });

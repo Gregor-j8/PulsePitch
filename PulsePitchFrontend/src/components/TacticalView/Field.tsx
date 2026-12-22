@@ -21,7 +21,7 @@ export const Field = ({ isMobile }: FieldProps) => {
       .attr("width", "100%")
       .attr("height", "100%")
       .attr("viewBox", "-5 0 130 80")
-      .attr("preserveAspectRatio", "xMidYMid meet")
+      .attr("preserveAspectRatio", "none")
 
     const defs = svg.append("defs")
 

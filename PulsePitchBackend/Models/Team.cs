@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 namespace PulsePitch.Models;
 
 public class Team
@@ -9,6 +10,7 @@ public class Team
     [Required]
     public string Name { get; set; }
     [Required]
+    [JsonIgnore]
     public string JoinCode { get; set; }
 
     public bool IsPublic { get; set; }

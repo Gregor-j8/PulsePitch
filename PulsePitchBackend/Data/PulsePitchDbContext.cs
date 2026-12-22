@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using PulsePitch.Models;
 using PulsePitchBackend.Models;
+using PulsePitch.Data.Configurations;
 
 namespace PulsePitch.Data
 {
@@ -22,6 +23,8 @@ namespace PulsePitch.Data
         public DbSet<ChatRoom> ChatRoom { get; set; }
         public DbSet<Message> Messages { get; set; }
         public DbSet<MatchRequest> MatchRequest { get; set; }
+        public DbSet<Drill> Drills { get; set; }
+        public DbSet<TeamEventDrill> TeamEventDrills { get; set; }
 
         public PulsePitchDbContext(DbContextOptions<PulsePitchDbContext> options, IConfiguration configuration)
             : base(options)
@@ -39,6 +42,9 @@ namespace PulsePitch.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.ApplyConfiguration(new DrillConfiguration());
+            modelBuilder.ApplyConfiguration(new TeamEventDrillConfiguration());
 
             modelBuilder.Entity<TeamGame>()
                 .HasOne(g => g.AwayTeam)

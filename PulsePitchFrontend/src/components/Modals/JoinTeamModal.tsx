@@ -10,6 +10,7 @@ import { UserProfileDTO } from "../../types"
 interface JoinTeamModalProps {
   onClose: () => void;
   loggedInUser: UserProfileDTO;
+  onJoined: () => Promise<void> | void;
 }
 
 interface JoinTeamErrors {
@@ -17,8 +18,8 @@ interface JoinTeamErrors {
   code?: string;
 }
 
-export const JoinTeamModal = ({ onClose, loggedInUser }: JoinTeamModalProps) => {
-  const Navigate = useNavigate()
+export const JoinTeamModal = ({ onClose, loggedInUser, onJoined }: JoinTeamModalProps) => {
+  const navigate = useNavigate()
   const [name, setName] = useState<string>('')
   const [code, setCode] = useState<string>('')
   const [errors, setErrors] = useState<JoinTeamErrors>({})
@@ -45,8 +46,11 @@ export const JoinTeamModal = ({ onClose, loggedInUser }: JoinTeamModalProps) => 
     JoinTeam.mutate(
       { teamName: name, joinCode: code, playerId: loggedInUser?.id },
       {
-        onSuccess: () => {
-          Navigate("/")
+        onSuccess: async () => {
+          await onJoined()
+          toast.success(`You joined ${name}!`)
+          onClose()
+          navigate("/")
         },
         onError: () => {
           toast.error("Your team code or team name is incorrect please try again")

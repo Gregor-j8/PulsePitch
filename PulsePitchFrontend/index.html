@@ -8,6 +8,16 @@
     <meta name="keywords" content="soccer, team management, football, coaching, formations, tactics" />
     <meta name="author" content="PulsePitch" />
     <title>PulsePitch - Soccer Team Management</title>
+    <script>
+      (function () {
+        var preference = null;
+        try { preference = localStorage.getItem("pulsepitch.theme"); } catch (storageUnavailable) {}
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (preference === "dark" || (preference !== "light" && prefersDark)) {
+          document.documentElement.classList.add("dark");
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

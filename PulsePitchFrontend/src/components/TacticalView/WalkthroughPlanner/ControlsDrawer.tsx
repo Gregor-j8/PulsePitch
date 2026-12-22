@@ -71,7 +71,7 @@ export const ControlsDrawer = ({
         onClick={() => setIsOpen(!isOpen)}
         className={`
           w-full h-8 flex items-center justify-center
-          bg-neutral-800 hover:bg-neutral-700
+          bg-sidebar hover:bg-sidebar-hover
           text-white transition-colors
           ${isOpen ? 'rounded-t-lg' : 'rounded-t-lg'}
         `}
@@ -95,7 +95,7 @@ export const ControlsDrawer = ({
 
       <div
         className={`
-          bg-white border-t border-neutral-200 shadow-lg
+          bg-surface border-t border-neutral-200 shadow-lg
           transition-all duration-300 overflow-hidden
           ${isOpen ? 'max-h-96' : 'max-h-0'}
         `}

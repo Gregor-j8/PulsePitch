@@ -1,6 +1,5 @@
-import { Card } from "../ui/Card";
 import { PublicTeamSearchDTO } from "../../types";
-import { Users, UserCheck } from "lucide-react";
+import { ArrowRight, Shield, UserCheck, Users } from "lucide-react";
 
 interface TeamCardProps {
   team: PublicTeamSearchDTO;
@@ -8,45 +7,48 @@ interface TeamCardProps {
 }
 
 export const TeamCard = ({ team, onClick }: TeamCardProps) => {
+  const staffNames = [...(team.managerNames ?? []), ...(team.coachNames ?? [])];
+
   return (
-    <Card
-      className="p-6 bg-white hover:shadow-lg transition-shadow cursor-pointer"
+    <button
+      type="button"
       onClick={onClick}
+      className="group flex w-full flex-col overflow-hidden rounded-xl border border-neutral-200 bg-surface text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary-500"
     >
-      <div className="mb-4">
-        <h3 className="text-xl font-bold text-neutral-900 mb-2">{team.name}</h3>
-        <div className="space-y-1">
-          {team.managerNames && team.managerNames.length > 0 && (
-            <div className="flex items-center text-sm text-neutral-600">
-              <UserCheck className="w-4 h-4 mr-1 flex-shrink-0" />
-              <span>Manager{team.managerNames.length > 1 ? 's' : ''}: {team.managerNames.join(', ')}</span>
-            </div>
-          )}
-          {team.coachNames && team.coachNames.length > 0 && (
-            <div className="flex items-center text-sm text-neutral-600">
-              <UserCheck className="w-4 h-4 mr-1 flex-shrink-0" />
-              <span>Coach{team.coachNames.length > 1 ? 'es' : ''}: {team.coachNames.join(', ')}</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between">
-        <div className="flex items-center text-sm text-neutral-600">
-          <Users className="w-4 h-4 mr-1" />
-          <span>{team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}</span>
+      <div className="pitch-stripes h-1.5 w-full" />
+      <div className="flex flex-1 flex-col p-5">
+        <div className="mb-4 flex items-start gap-3">
+          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700">
+            <Shield className="h-6 w-6" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="truncate text-lg font-bold text-neutral-900">{team.name}</h3>
+            {staffNames.length > 0 && (
+              <p className="flex items-center gap-1 truncate text-sm text-neutral-500">
+                <UserCheck className="h-3.5 w-3.5 flex-shrink-0" />
+                {staffNames.join(", ")}
+              </p>
+            )}
+          </div>
         </div>
 
-        {team.requiresApproval ? (
-          <span className="px-3 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-700">
-            Approval Required
-          </span>
-        ) : (
-          <span className="px-3 py-1 text-xs font-medium rounded-full bg-green-100 text-green-700">
-            Instant Join
-          </span>
-        )}
+        <div className="mt-auto flex items-center justify-between">
+          <div className="flex items-center gap-3 text-sm text-neutral-600">
+            <span className="flex items-center gap-1">
+              <Users className="h-4 w-4" />
+              {team.memberCount} {team.memberCount === 1 ? "member" : "members"}
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                team.requiresApproval ? "bg-accent-100 text-accent-700" : "bg-primary-100 text-primary-700"
+              }`}
+            >
+              {team.requiresApproval ? "Approval required" : "Instant join"}
+            </span>
+          </div>
+          <ArrowRight className="h-4 w-4 text-neutral-400 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-600" />
+        </div>
       </div>
-    </Card>
+    </button>
   );
 };

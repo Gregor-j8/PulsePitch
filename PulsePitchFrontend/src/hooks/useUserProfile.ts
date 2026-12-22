@@ -1,11 +1,17 @@
 import { useMutation, useQuery, useQueryClient, UseQueryResult, UseMutationResult } from "@tanstack/react-query";
-import { deleteUserProfile, editUserProfile, fetchUserProfileById, fetchAllUserProfile } from "../managers/UserProfile";
+import { deleteUserProfile, editUserProfile, fetchUserProfileById, searchUserProfiles } from "../managers/UserProfile";
 import { UserProfileDTO } from "../types";
+import type { UserProfileSummaryDTO } from "../types/dtos";
 
-export const useAllUserProfile = (): UseQueryResult<UserProfileDTO[], Error> => {
+export const MIN_USER_SEARCH_LENGTH = 2;
+
+export const useUserSearch = (query: string): UseQueryResult<UserProfileSummaryDTO[], Error> => {
+  const term = query.trim();
   return useQuery({
-    queryKey: ['userprofiles'],
-    queryFn: () => fetchAllUserProfile(),
+    queryKey: ['userprofiles', 'search', term],
+    queryFn: () => searchUserProfiles(term),
+    enabled: term.length >= MIN_USER_SEARCH_LENGTH,
+    staleTime: 30 * 1000,
   });
 };
 

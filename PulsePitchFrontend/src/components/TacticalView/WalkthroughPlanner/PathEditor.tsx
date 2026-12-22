@@ -23,7 +23,7 @@ export const PathEditor = ({
   const selectedPlayer = players.find(p => p.id === selectedPlayerId);
 
   return (
-    <div className="bg-white border border-neutral-200 rounded-lg p-4 shadow-sm">
+    <div className="bg-surface border border-neutral-200 rounded-lg p-4 shadow-sm">
       <div className="space-y-4">
         <div className="flex justify-between items-center">
           <h3 className="text-sm font-semibold text-neutral-700">Path Editor</h3>

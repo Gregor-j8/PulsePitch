@@ -1,8 +1,9 @@
 import axiosClient from './AxiosClient';
 import { UserProfileDTO } from '../types';
+import type { UserProfileSummaryDTO } from '../types/dtos';
 
-export const fetchAllUserProfile = async (): Promise<UserProfileDTO[]> => {
-  const { data } = await axiosClient.get<UserProfileDTO[]>(`/userprofile`);
+export const searchUserProfiles = async (query: string): Promise<UserProfileSummaryDTO[]> => {
+  const { data } = await axiosClient.get<UserProfileSummaryDTO[]>('/userprofile/search', { params: { q: query } });
   return data;
 };
 

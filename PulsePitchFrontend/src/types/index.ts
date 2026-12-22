@@ -1,5 +1,6 @@
 export type {
   UserProfileDTO,
+  TeamMembershipDTO,
   TeamDTO,
   JoinTeamDTO,
   EditTeamDTO,

@@ -1,9 +1,5 @@
-import axios, { AxiosResponse } from "axios"
+import axios, { AxiosResponse } from "axios";
+import { VIDEO_UPLOAD_URL } from "../constants/videoServer";
 
-export const postVideo = async (formData: FormData): Promise<AxiosResponse | undefined> => {
-    if (!formData) {
-        return
-    }
-const response = await axios.post("http://localhost:8000/upload_video", formData)
-return response
-}
+export const postVideo = async (formData: FormData): Promise<AxiosResponse<{ message?: string }>> =>
+  axios.post(VIDEO_UPLOAD_URL, formData);

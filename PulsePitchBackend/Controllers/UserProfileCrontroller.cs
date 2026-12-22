@@ -6,6 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
+using PulsePitch.Extensions;
 
 namespace PulsePitch.Controllers;
 
@@ -18,17 +19,59 @@ public class UserProfileController : ControllerBase
     private readonly IUserProfileRepository _UserProfileRepo;
     private readonly IMapper _mapper;
     private readonly ILogger<UserProfileController> _logger;
+    private readonly ITeamAuthorizationService _authService;
 
-    public UserProfileController(PulsePitchDbContext context, IUserProfileRepository UserProfileRepo, IMapper mapper, ILogger<UserProfileController> logger)
+    private const int MinSearchLength = 2;
+    private const int MaxSearchResults = 10;
+    private const string LikeEscape = @"\";
+
+    public UserProfileController(PulsePitchDbContext context, IUserProfileRepository UserProfileRepo, IMapper mapper, ILogger<UserProfileController> logger, ITeamAuthorizationService authService)
     {
         _context = context;
         _UserProfileRepo = UserProfileRepo;
         _mapper = mapper;
         _logger = logger;
+        _authService = authService;
+    }
+
+
+    private async Task<bool> IsSelfOrAdmin(int profileId)
+    {
+        var userId = User.GetIdentityUserId();
+        if (userId == null) return false;
+        return await _authService.GetUserProfileId(userId) == profileId || await _authService.IsAdmin(userId);
+    }
+
+    [HttpGet("search")]
+    public async Task<ActionResult<List<UserProfileSummaryDTO>>> SearchUserProfiles([FromQuery] string q)
+    {
+        try
+        {
+            var term = q?.Trim() ?? "";
+            if (term.Length < MinSearchLength)
+                return Ok(new List<UserProfileSummaryDTO>());
+
+            var escapedTerm = term.Replace(LikeEscape, LikeEscape + LikeEscape).Replace("%", LikeEscape + "%").Replace("_", LikeEscape + "_");
+            var pattern = $"%{escapedTerm}%";
+            var matches = await _context.UserProfiles
+                .AsNoTracking()
+                .Where(up => EF.Functions.ILike(up.FirstName + " " + up.LastName, pattern, LikeEscape))
+                .OrderBy(up => up.FirstName).ThenBy(up => up.LastName)
+                .Take(MaxSearchResults)
+                .Select(up => new UserProfileSummaryDTO { Id = up.Id, FirstName = up.FirstName, LastName = up.LastName })
+                .ToListAsync();
+
+            return Ok(matches);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error searching user profiles");
+            return StatusCode(500, new { message = "An error occurred while searching user profiles" });
+        }
     }
 
     [HttpGet]
-    [ResponseCache(Duration = 300)]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<UserProfileDTO>> GetUserProfiles()
     {
         try
@@ -70,6 +113,8 @@ public class UserProfileController : ControllerBase
         {
             if (UserProfile == null)
                 return BadRequest("User profile data is required");
+            if (!await IsSelfOrAdmin(id))
+                return Forbid();
 
             var userProfile = await _UserProfileRepo.UpdateUserProfile(id, UserProfile);
             var userProfileDTO = _mapper.Map<UserProfileDTO>(userProfile);
@@ -87,6 +132,9 @@ public class UserProfileController : ControllerBase
     {
         try
         {
+            if (!await IsSelfOrAdmin(id))
+                return Forbid();
+
             await _UserProfileRepo.DeleteUserProfile(id);
             return NoContent();
         }

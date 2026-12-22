@@ -3,7 +3,7 @@ import { AuthorizedRouteProps } from "../../types";
 
 export const AuthorizedRoute = ({ children, loggedInUser, roles }: AuthorizedRouteProps) => {
   if (!loggedInUser) {
-    return <Navigate to="/login" />
+    return <Navigate to="/login" replace />
   }
 
   const roleCheck = roles?.length
@@ -13,6 +13,6 @@ export const AuthorizedRoute = ({ children, loggedInUser, roles }: AuthorizedRou
     return children
   }
 
-    return <Navigate to="/home" />
+    return <Navigate to="/teams" replace />
 
 };

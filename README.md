@@ -37,3 +37,16 @@ Utilities: Pydantic, Uvicorn
 📹 Video Analysis (AI): Upload match videos for automatic player detection and tracking
 
 🔐 User Authentication: Secure user sign-up and login system.
+
+## Setup: pre-push checks
+
+Every `git push` runs `.githooks/pre-push`, which blocks the push if it finds secret files (`.env`, keys, certificates), secrets inside files (gitleaks), or blocking problems from an AI code review (`claude -p`). Git only runs the hook after this one-time setup in each clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Requirements:
+- [gitleaks](https://github.com/gitleaks/gitleaks): `winget install gitleaks` (Windows) or `brew install gitleaks` (Mac)
+- The `claude` CLI, logged in. The diff being pushed is sent to Anthropic for the review.
+- Mac only: `brew install coreutils`, for the `timeout` command

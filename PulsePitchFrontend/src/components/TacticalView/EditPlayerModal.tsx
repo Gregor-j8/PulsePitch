@@ -1,119 +1,97 @@
-import { useState } from "react"
-import { useDeletePlayersInFormations } from "../../hooks/usePlayersInFormation"
-import { Modal, ModalBody, ModalFooter } from "../ui/Modal"
-import { Button } from "../ui/Button"
-import { Input } from "../ui/Input"
-import { PlayersInFormationDTO } from "../../types/dtos"
-import { HexColorPicker } from "react-colorful"
+import { FormEvent, useState } from "react";
+import { HexColorPicker } from "react-colorful";
+import { Trash2 } from "lucide-react";
+import { PlayersInFormationDTO } from "../../types/dtos";
+import { Button, ConfirmDialog, Input, Modal, ModalBody, ModalFooter } from "../ui";
 
 interface EditPlayerModalProps {
   player: PlayersInFormationDTO;
   onClose: () => void;
   onSave: (player: PlayersInFormationDTO) => void;
+  onDelete: (player: PlayersInFormationDTO) => Promise<void>;
+  isDeleting: boolean;
 }
 
-export const EditPlayerModal = ({ player, onClose, onSave }: EditPlayerModalProps) => {
-    const mutation = useDeletePlayersInFormations()
-    const [name, setName] = useState<string>(player.name)
-    const [role, setRole] = useState<string>(player.role ?? "")
-    const [color, setColor] = useState<string>(player.color || "#3B82F6")
-    const [note, setNote] = useState<string>(player.note || "")
+const SWATCHES = [
+  { color: "#3B82F6", label: "Blue" },
+  { color: "#EF4444", label: "Red" },
+  { color: "#10B981", label: "Green" },
+  { color: "#F59E0B", label: "Orange" },
+  { color: "#8B5CF6", label: "Purple" },
+  { color: "#FCD34D", label: "Yellow" },
+  { color: "#111827", label: "Black" },
+  { color: "#FFFFFF", label: "White" },
+];
+const DEFAULT_COLOR = "#3B82F6";
+
+export const EditPlayerModal = ({ player, onClose, onSave, onDelete, isDeleting }: EditPlayerModalProps) => {
+  const [name, setName] = useState(player.name ?? "");
+  const [role, setRole] = useState(player.role ?? "");
+  const [color, setColor] = useState(player.color || DEFAULT_COLOR);
+  const [note, setNote] = useState(player.note ?? "");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    onSave({ ...player, name: name.trim(), role: role.trim(), color, note });
+  };
 
   return (
-    <Modal isOpen={true} onClose={onClose} title="Edit Player" size="md">
-      <ModalBody>
-        <Input
-          label="Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Enter player name"
-          className="mb-4"
-        />
-        <Input
-          label="Role"
-          value={role}
-          onChange={(e) => setRole(e.target.value)}
-          placeholder="Enter player role (e.g., GK, Defender, Midfielder)"
-          className="mb-4"
-        />
-        <Input
-          label="Notes"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Optional notes about the player"
-          className="mb-4"
-        />
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-neutral-700 mb-2">
-            Jersey Color
-          </label>
-          <div className="flex items-center gap-4">
-            <HexColorPicker color={color} onChange={setColor} style={{ width: '200px', height: '150px' }} />
-            <div className="flex-1">
-              <Input
-                value={color}
-                onChange={(e) => setColor(e.target.value)}
-                placeholder="#3B82F6"
-                className="mb-2"
-              />
-              <div
-                className="w-full h-12 rounded border-2 border-neutral-200"
-                style={{ backgroundColor: color }}
-              />
-              <p className="text-xs text-neutral-500 mt-1">Preview</p>
+    <Modal isOpen onClose={onClose} title={`Player ${player.positionId}`} size="sm">
+      <form onSubmit={handleSubmit}>
+        <ModalBody className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input label="Name" value={name} placeholder="e.g. Sam Carter" onChange={(e) => setName(e.target.value)} />
+            <Input label="Role" value={role} placeholder="e.g. GK, CB, ST" onChange={(e) => setRole(e.target.value)} />
+          </div>
+          <Input label="Notes" value={note} placeholder="Instructions for this position" onChange={(e) => setNote(e.target.value)} />
+
+          <div>
+            <p className="mb-2 text-sm font-medium text-neutral-700">Shirt colour</p>
+            <div className="flex flex-col gap-4 sm:flex-row">
+              <HexColorPicker color={color} onChange={setColor} style={{ width: "100%", maxWidth: 200, height: 150 }} />
+              <div className="flex-1 space-y-3">
+                <div className="grid grid-cols-4 gap-2">
+                  {SWATCHES.map((swatch) => (
+                    <button
+                      key={swatch.color}
+                      type="button"
+                      onClick={() => setColor(swatch.color)}
+                      title={swatch.label}
+                      aria-label={swatch.label}
+                      aria-pressed={color.toLowerCase() === swatch.color.toLowerCase()}
+                      className="h-8 rounded-md border-2 border-neutral-200 aria-pressed:border-neutral-900"
+                      style={{ backgroundColor: swatch.color }}
+                    />
+                  ))}
+                </div>
+                <Input aria-label="Hex colour" value={color} onChange={(e) => setColor(e.target.value)} />
+              </div>
             </div>
           </div>
-        </div>
-        <div className="grid grid-cols-3 gap-2 mb-2">
-          <button
-            onClick={() => setColor("#3B82F6")}
-            className="h-10 rounded border-2 hover:border-neutral-400"
-            style={{ backgroundColor: "#3B82F6" }}
-            title="Blue"
-          />
-          <button
-            onClick={() => setColor("#EF4444")}
-            className="h-10 rounded border-2 hover:border-neutral-400"
-            style={{ backgroundColor: "#EF4444" }}
-            title="Red"
-          />
-          <button
-            onClick={() => setColor("#10B981")}
-            className="h-10 rounded border-2 hover:border-neutral-400"
-            style={{ backgroundColor: "#10B981" }}
-            title="Green"
-          />
-          <button
-            onClick={() => setColor("#F59E0B")}
-            className="h-10 rounded border-2 hover:border-neutral-400"
-            style={{ backgroundColor: "#F59E0B" }}
-            title="Orange"
-          />
-          <button
-            onClick={() => setColor("#8B5CF6")}
-            className="h-10 rounded border-2 hover:border-neutral-400"
-            style={{ backgroundColor: "#8B5CF6" }}
-            title="Purple"
-          />
-          <button
-            onClick={() => setColor("#FCD34D")}
-            className="h-10 rounded border-2 hover:border-neutral-400"
-            style={{ backgroundColor: "#FCD34D" }}
-            title="Yellow"
-          />
-        </div>
-      </ModalBody>
-      <ModalFooter>
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button variant="primary" onClick={() => onSave({ ...player, name, role, color, note })}>
-          Save
-        </Button>
-        <Button variant="danger" onClick={() => mutation.mutate(player.id)}>
-          Delete
-        </Button>
-      </ModalFooter>
+        </ModalBody>
+        <ModalFooter className="justify-between">
+          <Button type="button" variant="ghost" size="sm" className="text-danger-600 hover:bg-danger-50" onClick={() => setConfirmDelete(true)}>
+            <Trash2 className="mr-2 h-4 w-4" />
+            Remove
+          </Button>
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit">Save</Button>
+          </div>
+        </ModalFooter>
+      </form>
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => void onDelete(player).finally(() => setConfirmDelete(false))}
+        title="Remove player"
+        message={`Remove ${player.name || "this player"} from the formation? This can't be undone.`}
+        confirmText="Remove"
+        isLoading={isDeleting}
+      />
     </Modal>
-  )
-}
+  );
+};

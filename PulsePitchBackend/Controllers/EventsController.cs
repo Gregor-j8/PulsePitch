@@ -28,7 +28,6 @@ public class EventsController : ControllerBase
     }
 
     [HttpGet]
-    [ResponseCache(Duration = 300)]
     public async Task<ActionResult<IEnumerable<PlayerTeamDTO>>> GetAllEvents()
     {
         try

@@ -6,6 +6,7 @@ using PulsePitch.DTO;
 using PulsePitch.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
+using PulsePitch.Extensions;
 
 namespace PulsePitch.Controllers;
 
@@ -19,15 +20,18 @@ public class EventController : ControllerBase
     private readonly IPlayerTeamRepository _PlayerTeamRepo;
     private readonly IMapper _mapper;
     private readonly ILogger<EventController> _logger;
+    private readonly ITeamAuthorizationService _authService;
 
-    public EventController(PulsePitchDbContext context, ITeamEventRepository eventRepo, IPlayerTeamRepository PlayerTeamRepo, IMapper mapper, ILogger<EventController> logger)
+    public EventController(PulsePitchDbContext context, ITeamEventRepository eventRepo, IPlayerTeamRepository PlayerTeamRepo, IMapper mapper, ILogger<EventController> logger, ITeamAuthorizationService authService)
     {
         _context = context;
         _eventRepo = eventRepo;
         _PlayerTeamRepo = PlayerTeamRepo;
         _mapper = mapper;
         _logger = logger;
+        _authService = authService;
     }
+
 
     [HttpGet("user/{userId}")]
     public async Task<ActionResult<IEnumerable<TeamEventDTO>>> GetAllTeamsEvent(int userId)
@@ -77,6 +81,12 @@ public class EventController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
+            var userId = User.GetIdentityUserId();
+            if (userId == null)
+                return Unauthorized();
+            if (!await _authService.CanManageSchedule(teamDTO.TeamId, userId))
+                return Forbid();
+
             TeamEvent Event = _mapper.Map<TeamEvent>(teamDTO);
             await _eventRepo.CreateEvent(Event);
             return Ok();
@@ -96,6 +106,21 @@ public class EventController : ControllerBase
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
+            var userId = User.GetIdentityUserId();
+            if (userId == null)
+                return Unauthorized();
+
+            var existing = await _context.TeamEvents.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id);
+            if (existing == null)
+                return NotFound();
+            if (!await _authService.CanManageSchedule(existing.TeamId, userId))
+                return Forbid();
+            if (teamEventDTO.TeamId == 0)
+                return BadRequest(new { message = "teamId is required" });
+            var movesToAnotherTeam = teamEventDTO.TeamId != existing.TeamId;
+            if (movesToAnotherTeam && !await _authService.CanManageSchedule(teamEventDTO.TeamId, userId))
+                return Forbid();
+
             TeamEvent teamEvent = _mapper.Map<TeamEvent>(teamEventDTO);
             await _eventRepo.UpdateEvent(id, teamEvent);
             return Ok();
@@ -112,6 +137,16 @@ public class EventController : ControllerBase
     {
         try
         {
+            var userId = User.GetIdentityUserId();
+            if (userId == null)
+                return Unauthorized();
+
+            var existing = await _context.TeamEvents.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id);
+            if (existing == null)
+                return NotFound();
+            if (!await _authService.CanManageSchedule(existing.TeamId, userId))
+                return Forbid();
+
             await _eventRepo.DeleteEvent(id);
             return NoContent();
         }

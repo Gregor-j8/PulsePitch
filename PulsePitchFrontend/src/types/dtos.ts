@@ -1,3 +1,9 @@
+export interface UserProfileSummaryDTO {
+  id: number;
+  firstName: string;
+  lastName: string;
+}
+
 export interface UserProfileDTO {
   id: number;
   identityUserId: string;
@@ -7,7 +13,17 @@ export interface UserProfileDTO {
   lastName: string;
   address: string;
   roles: string[];
-  teams?: string[];
+  teams?: TeamMembershipDTO[];
+}
+
+export interface TeamMembershipDTO {
+  id: number;
+  playerId: number;
+  teamId: number;
+  role: string;
+  status?: string | null;
+  requestedAt?: string | null;
+  respondedAt?: string | null;
 }
 
 export interface TeamDTO {
@@ -202,7 +218,7 @@ export interface AddTeamMemberDTO {
 }
 
 export interface UpdateTeamMemberRoleDTO {
-  newRole: string;
+  role: string;
 }
 
 export interface UpdateUserRolesDTO {

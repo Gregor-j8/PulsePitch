@@ -14,12 +14,17 @@ public class AutoMapperProfiles : Profile
         CreateMap<PlayerTeam, PlayerTeamDTO>().ReverseMap();
         CreateMap<PlayerTeam, GetTeamsByPlayerIdDTO>().ReverseMap();
         CreateMap<PlayerTeam, PendingJoinRequestDTO>().ReverseMap();
-        CreateMap<Team, TeamDTO>().ReverseMap();
+        CreateMap<Team, TeamDTO>().ForMember(dto => dto.JoinCode, options => options.Ignore());
+        CreateMap<TeamDTO, Team>();
         CreateMap<Team, EditTeamDTO>().ReverseMap();
         CreateMap<Team, PublicTeamSearchDTO>().ReverseMap();
         CreateMap<TeamEvent, TeamEventDTO>().ReverseMap();
         CreateMap<Events, EventsDTO>().ReverseMap();
         CreateMap<TeamGame, TeamGameDTO>().ReverseMap();
+        CreateMap<Drill, DrillDTO>()
+            .ForMember(dto => dto.IsStarter, opt => opt.MapFrom(drill => drill.TeamId == null));
+        CreateMap<UpsertDrillDTO, Drill>();
+        CreateMap<TeamEventDrill, SessionPlanItemDTO>();
         CreateMap<Formations, FormationsDTO>().ReverseMap();
         CreateMap<PlayersInFormation, PlayersInFormationDTO>().ReverseMap();
         CreateMap<WalkthroughPlanner, WalkthroughPlannerDTO>()

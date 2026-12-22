@@ -2,9 +2,15 @@ import { useQuery, useMutation, useQueryClient, UseQueryResult, UseMutationResul
 import { createPlayersinformation, deletePlayersinformation, editPlayersinformation, fetchPlayerByFormationId, fetchPlayersinformationsById } from '../managers/PlayersInFormationManager';
 import { PlayersInFormationDTO } from '../types';
 
+export const playersInFormationKeys = {
+  all: ['playersInFormation'] as const,
+  detail: (playerId?: number) => ['playersInFormation', 'detail', playerId] as const,
+  byFormation: (formationId?: number) => ['playersInFormation', 'formation', formationId] as const,
+};
+
 export const usePlayersInFormations = (id?: number): UseQueryResult<PlayersInFormationDTO, Error> => {
   return useQuery({
-    queryKey: ['PlayersInFormations', id],
+    queryKey: playersInFormationKeys.detail(id),
     queryFn: () => fetchPlayersinformationsById(id!),
     enabled: !!id
   });
@@ -12,7 +18,7 @@ export const usePlayersInFormations = (id?: number): UseQueryResult<PlayersInFor
 
 export const usePlayersByFormationId = (id?: number): UseQueryResult<PlayersInFormationDTO[], Error> => {
   return useQuery({
-    queryKey: ['PlayersInFormations', id],
+    queryKey: playersInFormationKeys.byFormation(id),
     queryFn: () => fetchPlayerByFormationId(id!),
     enabled: !!id
   });
@@ -24,7 +30,7 @@ export const useCreatePlayersInFormations = (): UseMutationResult<PlayersInForma
   return useMutation({
     mutationFn: createPlayersinformation,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['PlayersInFormations'] });
+      queryClient.invalidateQueries({ queryKey: playersInFormationKeys.all });
     },
   });
 };
@@ -34,9 +40,8 @@ export const useEditPlayersInFormations = (): UseMutationResult<PlayersInFormati
 
   return useMutation({
     mutationFn: (data: PlayersInFormationDTO) => editPlayersinformation(data),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['PlayersInFormations'] });
-      queryClient.invalidateQueries({ queryKey: ['PlayersInFormations', variables.id] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: playersInFormationKeys.all });
     },
   });
 };
@@ -47,7 +52,7 @@ export const useDeletePlayersInFormations = (): UseMutationResult<void, Error, n
   return useMutation({
     mutationFn: deletePlayersinformation,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['PlayersInFormations'] });
+      queryClient.invalidateQueries({ queryKey: playersInFormationKeys.all });
     }
   });
 };

@@ -34,17 +34,19 @@ export const Modal: React.FC<ModalProps> = ({
   if (!isOpen) return null;
 
   const sizeStyles = {
-    sm: 'w-[500px]',
-    md: 'w-[700px]',
-    lg: 'w-[900px]',
-    xl: 'w-[1100px]'
+    sm: 'max-w-[500px]',
+    md: 'max-w-[700px]',
+    lg: 'max-w-[900px]',
+    xl: 'max-w-[1100px]'
   };
 
   const modalContent = (
     <div className="fixed inset-0 z-[1040] flex items-center justify-center p-4" onClick={onClose}>
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
 
-      <div className={`relative bg-white rounded-xl shadow-2xl ${sizeStyles[size]} max-h-[90vh] overflow-y-auto`}
+      <div className={`relative w-full bg-surface rounded-xl shadow-2xl ${sizeStyles[size]} max-h-[90vh] overflow-y-auto`}
+        role="dialog"
+        aria-modal="true"
         onClick={(e) => e.stopPropagation()}
       >
         {title && (
