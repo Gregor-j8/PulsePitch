@@ -1,10 +1,14 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ClipboardList } from "lucide-react";
+import { ArrowLeft, ClipboardList, Video } from "lucide-react";
 import { Card, PageHeader } from "../ui";
+import { DrillDTO } from "../../types/drills";
 import { PracticePlanDTO } from "../../types/practicePlans";
+import { DrillDetailModal } from "../Drills/DrillDetailModal";
 import { RunningTotal } from "./PlanTimeline";
 import { blockTitle, totalMinutes } from "./planDraft";
 import { formatPlanStatus } from "./planStatus";
+import { usePlanRoster } from "./usePlanRoster";
 
 interface PlanReadOnlyViewProps {
   plan: PracticePlanDTO;
@@ -12,6 +16,8 @@ interface PlanReadOnlyViewProps {
 }
 
 export const PlanReadOnlyView = ({ plan, plansPath }: PlanReadOnlyViewProps) => {
+  const [viewedDrill, setViewedDrill] = useState<DrillDTO | null>(null);
+  const roster = usePlanRoster(plan.teamId);
   let elapsed = 0;
 
   return (
@@ -37,16 +43,46 @@ export const PlanReadOnlyView = ({ plan, plansPath }: PlanReadOnlyViewProps) => 
           {plan.items.map((item) => {
             const start = elapsed;
             elapsed += item.minutes;
+            const title = blockTitle({ drill: item.drill, customTitle: item.customTitle ?? "" });
+            const drill = item.drill;
             return (
               <li key={item.id}>
                 <Card className="p-4">
                   <div className="flex items-baseline justify-between gap-3">
-                    <h2 className="font-semibold text-neutral-900">{blockTitle({ drill: item.drill, customTitle: item.customTitle ?? "" })}</h2>
-                    <span className="text-sm tabular-nums text-neutral-500">
+                    {drill ? (
+                      <button
+                        type="button"
+                        onClick={() => setViewedDrill(drill)}
+                        className="flex items-center gap-2 rounded text-left font-semibold text-neutral-900 hover:text-primary-700 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500"
+                      >
+                        {title}
+                        {drill.videoUrl && <Video className="h-4 w-4 text-neutral-400" aria-label="Has a video" />}
+                      </button>
+                    ) : (
+                      <h2 className="font-semibold text-neutral-900">{title}</h2>
+                    )}
+                    <span className="flex-shrink-0 text-sm tabular-nums text-neutral-500">
                       {start}–{elapsed} min
                     </span>
                   </div>
-                  {item.drill && <p className="mt-1 text-sm text-neutral-600">{item.drill.description}</p>}
+                  {drill && <p className="mt-1 text-sm text-neutral-600">{drill.description}</p>}
+                  {item.formationName && (
+                    <p className="mt-2 text-sm text-neutral-700">
+                      <span className="font-medium">Formation:</span> {item.formationName}
+                    </p>
+                  )}
+                  {item.groups.length > 0 && (
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {item.groups.map((group, groupIndex) => (
+                        <div key={groupIndex}className="rounded-lg bg-neutral-50 px-3 py-2 text-sm">
+                          <p className="font-medium text-neutral-900">{group.name}</p>
+                          <p className="text-neutral-600">
+                            {group.playerIds.length === 0 ? "No players yet" : group.playerIds.map(roster.nameOf).join(", ")}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {item.notes && <p className="mt-2 whitespace-pre-line text-sm text-neutral-800">{item.notes}</p>}
                 </Card>
               </li>
@@ -54,6 +90,8 @@ export const PlanReadOnlyView = ({ plan, plansPath }: PlanReadOnlyViewProps) => 
           })}
         </ol>
       </div>
+
+      {viewedDrill && <DrillDetailModal drill={viewedDrill} onClose={() => setViewedDrill(null)} />}
     </div>
   );
 };

@@ -46,6 +46,7 @@ export const useEditTeamEvent = (): UseMutationResult<TeamEventDTO, Error, EditT
     mutationFn: ({ id, data }: EditTeamEventVariables) => editTeamEvent(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: teamEventKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['practicePlans'] });
     },
   });
 };
@@ -57,6 +58,7 @@ export const useDeleteTeamEvent = (): UseMutationResult<void, Error, number> => 
     mutationFn: deleteTeamEvent,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: teamEventKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['practicePlans'] });
     }
   });
 };

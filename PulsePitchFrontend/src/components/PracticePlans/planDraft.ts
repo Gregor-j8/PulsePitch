@@ -6,6 +6,8 @@ export const DEFAULT_CUSTOM_BLOCK_MINUTES = 5;
 export const MAX_PLANNED_MINUTES = 600;
 export const MAX_BLOCK_MINUTES = 180;
 export const MAX_BLOCKS = 50;
+export const MAX_GROUPS_PER_BLOCK = 10;
+export const MAX_GROUP_NAME_LENGTH = 40;
 
 export interface DraftBlock {
   key: string;
@@ -93,7 +95,7 @@ export const toSaveDTO = (draft: PlanDraft): SavePracticePlanDTO => ({
     drillId: block.drill?.id ?? null,
     customTitle: block.drill ? null : block.customTitle.trim(),
     formationId: block.formationId,
-    groups: block.groups,
+    groups: block.groups.map((group) => ({ name: group.name.trim(), playerIds: group.playerIds })),
   })),
 });
 
@@ -109,6 +111,9 @@ export const validateDraft = (draft: PlanDraft): string[] => {
     if (!isWholeNumberInRange(block.minutes, MAX_BLOCK_MINUTES))
       problems.push(`Block ${index + 1}: minutes must be 1–${MAX_BLOCK_MINUTES}.`);
     if (!block.drill && !block.customTitle.trim()) problems.push(`Block ${index + 1}: give the custom block a title.`);
+    if (block.groups.length > MAX_GROUPS_PER_BLOCK)
+      problems.push(`Block ${index + 1}: at most ${MAX_GROUPS_PER_BLOCK} groups.`);
+    if (block.groups.some((group) => !group.name.trim())) problems.push(`Block ${index + 1}: every group needs a name.`);
   });
   return problems;
 };

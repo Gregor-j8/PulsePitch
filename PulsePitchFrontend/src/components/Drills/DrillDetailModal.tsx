@@ -9,13 +9,13 @@ import { getEmbedUrl } from "./videoEmbed";
 
 interface DrillDetailModalProps {
   drill: DrillDTO;
-  canDelete: boolean;
+  canDelete?: boolean;
   onClose: () => void;
 }
 
 const splitLines = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
-export const DrillDetailModal = ({ drill, canDelete, onClose }: DrillDetailModalProps) => {
+export const DrillDetailModal = ({ drill, canDelete = false, onClose }: DrillDetailModalProps) => {
   const deleteDrill = useDeleteDrill();
   const coachingPoints = splitLines(drill.coachingPoints);
   const embedUrl = drill.videoUrl ? getEmbedUrl(drill.videoUrl) : null;
@@ -106,7 +106,7 @@ export const DrillDetailModal = ({ drill, canDelete, onClose }: DrillDetailModal
         onClose={() => setIsConfirmingDelete(false)}
         onConfirm={handleDelete}
         title="Delete drill"
-        message={`Delete "${drill.title}"? It will also be removed from any session plans.`}
+        message={`Delete "${drill.title}"? Practice plans that use it keep the block under the same name, without the drill details.`}
         confirmText="Delete"
         isLoading={deleteDrill.isPending}
       />

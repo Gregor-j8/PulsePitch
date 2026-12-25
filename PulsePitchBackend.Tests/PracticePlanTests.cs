@@ -230,6 +230,47 @@ public class PracticePlanTests
     }
 
     [Fact]
+    public async Task Saving_with_the_version_you_loaded_works_repeatedly()
+    {
+        var team = await CreateTeamAsync();
+        var plan = await CreatePlanAsync(team.Coach, NewPlan(team.TeamId, DrillBlock(StarterDrillId)));
+        var client = _api.ClientFor(team.Coach);
+
+        var firstEdit = NewPlan(team.TeamId, CustomBlock("Warm-up"));
+        firstEdit.ExpectedUpdatedAt = plan.UpdatedAt;
+        var firstResponse = await client.PutAsJsonAsync($"/api/practiceplans/{plan.Id}", (SavePracticePlanDTO)firstEdit);
+        var afterFirst = (await firstResponse.Content.ReadFromJsonAsync<PracticePlanDTO>())!;
+
+        var secondEdit = NewPlan(team.TeamId, CustomBlock("Cool-down"));
+        secondEdit.ExpectedUpdatedAt = afterFirst.UpdatedAt;
+        var secondResponse = await client.PutAsJsonAsync($"/api/practiceplans/{plan.Id}", (SavePracticePlanDTO)secondEdit);
+
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Saving_over_someone_elses_newer_save_is_rejected()
+    {
+        var team = await CreateTeamAsync();
+        var plan = await CreatePlanAsync(team.Coach, NewPlan(team.TeamId, DrillBlock(StarterDrillId)));
+        var client = _api.ClientFor(team.Coach);
+
+        var otherCoachEdit = NewPlan(team.TeamId, CustomBlock("Their version"));
+        otherCoachEdit.ExpectedUpdatedAt = plan.UpdatedAt;
+        var otherResponse = await client.PutAsJsonAsync($"/api/practiceplans/{plan.Id}", (SavePracticePlanDTO)otherCoachEdit);
+
+        var staleEdit = NewPlan(team.TeamId, CustomBlock("My version"));
+        staleEdit.ExpectedUpdatedAt = plan.UpdatedAt;
+        var staleResponse = await client.PutAsJsonAsync($"/api/practiceplans/{plan.Id}", (SavePracticePlanDTO)staleEdit);
+        var planAfter = await client.GetFromJsonAsync<PracticePlanDTO>($"/api/practiceplans/{plan.Id}");
+
+        Assert.Equal(HttpStatusCode.OK, otherResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, staleResponse.StatusCode);
+        Assert.Equal("Their version", Assert.Single(planAfter!.Items).CustomTitle);
+    }
+
+    [Fact]
     public async Task Deleting_a_team_drill_turns_its_blocks_into_custom_blocks()
     {
         var team = await CreateTeamAsync();

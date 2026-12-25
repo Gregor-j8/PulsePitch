@@ -63,6 +63,7 @@ export interface SavePracticePlanDTO {
   notes: string;
   plannedMinutes: number;
   items: SavePracticePlanItemDTO[];
+  expectedUpdatedAt?: string | null;
 }
 
 export interface CreatePracticePlanDTO extends SavePracticePlanDTO {

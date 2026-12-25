@@ -15,6 +15,8 @@ namespace PulsePitch.Controllers;
 [Authorize]
 public class EventController : ControllerBase
 {
+    private const string AcceptedStatus = "accepted";
+
     private readonly PulsePitchDbContext _context;
     private readonly ITeamEventRepository _eventRepo;
     private readonly IPlayerTeamRepository _PlayerTeamRepo;
@@ -38,11 +40,24 @@ public class EventController : ControllerBase
     {
         try
         {
+            var identityUserId = User.GetIdentityUserId();
+            if (identityUserId == null)
+                return Unauthorized();
+
+            var callerProfileId = await _context.UserProfiles
+                .Where(up => up.IdentityUserId == identityUserId)
+                .Select(up => (int?)up.Id)
+                .FirstOrDefaultAsync();
+            if (callerProfileId != userId && !await _authService.IsAdmin(identityUserId))
+                return Forbid();
+
             var events = await _eventRepo.GetAllEvent();
             var playerTeams = await _PlayerTeamRepo.GetAllPlayerTeams();
             var teamEventDtos = _mapper.Map<List<TeamEventDTO>>(events);
 
-            var teams = playerTeams.Where(pt => pt.PlayerId == userId).ToList();
+            var teams = playerTeams
+                .Where(pt => pt.PlayerId == userId && (pt.Status == null || pt.Status == AcceptedStatus))
+                .ToList();
             var currentTeamEvents = teamEventDtos.Where(te => teams.Any(t => te.TeamId == t.TeamId)).ToList();
 
             return Ok(currentTeamEvents);
@@ -59,9 +74,16 @@ public class EventController : ControllerBase
     {
         try
         {
+            var identityUserId = User.GetIdentityUserId();
+            if (identityUserId == null)
+                return Unauthorized();
+
             var ev = await _eventRepo.GetByIdEvent(id);
             if (ev == null)
                 return NotFound($"Team event {id} not found");
+
+            if (!await _authService.IsTeamMember(ev.TeamId, identityUserId))
+                return Forbid();
 
             var eventDto = _mapper.Map<TeamEventDTO>(ev);
             return Ok(eventDto);

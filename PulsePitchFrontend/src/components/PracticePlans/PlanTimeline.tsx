@@ -3,13 +3,27 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronDown, ChevronUp, GripVertical, Plus, Trash2 } from "lucide-react";
-import { Button, Input, Textarea } from "../ui";
+import { Button, Input, Select, Textarea } from "../ui";
+import { DrillDTO } from "../../types/drills";
 import { DraftBlock, MAX_BLOCK_MINUTES, blockTitle, totalMinutes } from "./planDraft";
+import { BlockGroupsEditor } from "./BlockGroupsEditor";
+import { PlanRoster } from "./usePlanRoster";
 
 export const TIMELINE_ID = "plan-timeline";
 
 export interface TimelineDragData {
   source: "timeline";
+}
+
+export interface FormationOption {
+  id: number;
+  name: string;
+}
+
+interface BlockContext {
+  formations: FormationOption[];
+  roster: PlanRoster;
+  onViewDrill: (drill: DrillDTO) => void;
 }
 
 interface PlanTimelineProps {
@@ -19,6 +33,7 @@ interface PlanTimelineProps {
   onRemoveBlock: (key: string) => void;
   onMoveBlock: (key: string, direction: -1 | 1) => void;
   onAddCustomBlock: () => void;
+  context: BlockContext;
 }
 
 const formatClock = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
@@ -53,9 +68,19 @@ interface TimelineBlockProps {
   onChange: (changes: Partial<DraftBlock>) => void;
   onRemove: () => void;
   onMove: (direction: -1 | 1) => void;
+  context: BlockContext;
 }
 
-const TimelineBlock = ({ block, index, count, startMinute, onChange, onRemove, onMove }: TimelineBlockProps) => {
+const describeExtras = (block: DraftBlock) =>
+  [
+    block.drill?.category,
+    block.formationName,
+    block.groups.length > 0 ? `${block.groups.length} ${block.groups.length === 1 ? "group" : "groups"}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+const TimelineBlock = ({ block, index, count, startMinute, onChange, onRemove, onMove, context }: TimelineBlockProps) => {
   const dragData: TimelineDragData = { source: "timeline" };
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, active } = useSortable({
     id: block.key,
@@ -92,7 +117,14 @@ const TimelineBlock = ({ block, index, count, startMinute, onChange, onRemove, o
 
         <div className="min-w-0 flex-1">
           {block.drill ? (
-            <p className="truncate text-sm font-medium text-neutral-900">{title}</p>
+            <button
+              type="button"
+              onClick={() => block.drill && context.onViewDrill(block.drill)}
+              className="block max-w-full truncate rounded text-left text-sm font-medium text-neutral-900 hover:text-primary-700 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500"
+              title="View drill details and video"
+            >
+              {title}
+            </button>
           ) : (
             <Input
               aria-label={`Title of block ${index + 1}`}
@@ -102,7 +134,7 @@ const TimelineBlock = ({ block, index, count, startMinute, onChange, onRemove, o
               className="!py-1 text-sm"
             />
           )}
-          {block.drill && <p className="text-xs text-neutral-500">{block.drill.category}</p>}
+          {describeExtras(block) && <p className="truncate text-xs text-neutral-500">{describeExtras(block)}</p>}
         </div>
 
         <div className="w-20 flex-shrink-0">
@@ -169,6 +201,22 @@ const TimelineBlock = ({ block, index, count, startMinute, onChange, onRemove, o
             value={block.notes}
             onChange={(e) => onChange({ notes: e.target.value })}
           />
+          <Select
+            label="Formation"
+            value={block.formationId ?? ""}
+            onChange={(e) => {
+              const formation = context.formations.find((option) => option.id === Number(e.target.value));
+              onChange({ formationId: formation?.id ?? null, formationName: formation?.name ?? null });
+            }}
+            options={[
+              { value: "", label: context.formations.length === 0 ? "No saved formations for this team" : "No formation" },
+              ...context.formations.map((formation) => ({ value: formation.id, label: formation.name })),
+              ...(block.formationId !== null && !context.formations.some((formation) => formation.id === block.formationId)
+                ? [{ value: block.formationId, label: block.formationName ?? "Current formation" }]
+                : []),
+            ]}
+          />
+          <BlockGroupsEditor groups={block.groups} roster={context.roster} blockLabel={title} onChange={(groups) => onChange({ groups })} />
         </div>
       )}
     </li>
@@ -182,6 +230,7 @@ export const PlanTimeline = ({
   onRemoveBlock,
   onMoveBlock,
   onAddCustomBlock,
+  context,
 }: PlanTimelineProps) => {
   const { setNodeRef, isOver } = useDroppable({ id: TIMELINE_ID });
 
@@ -212,6 +261,7 @@ export const PlanTimeline = ({
                   onChange={(changes) => onChangeBlock(block.key, changes)}
                   onRemove={() => onRemoveBlock(block.key)}
                   onMove={(direction) => onMoveBlock(block.key, direction)}
+                  context={context}
                 />
               ))}
             </ol>

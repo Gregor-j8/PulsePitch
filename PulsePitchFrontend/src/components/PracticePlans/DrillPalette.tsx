@@ -1,6 +1,6 @@
 import { PointerEventHandler, useMemo, useState } from "react";
 import { useDraggable } from "@dnd-kit/core";
-import { Clock, Plus, Search } from "lucide-react";
+import { Clock, Eye, Plus, Search, Video } from "lucide-react";
 import { Input, Select, SkeletonRows } from "../ui";
 import { DrillDTO } from "../../types/drills";
 import { useDrillCategories, useDrills } from "../../hooks/useDrills";
@@ -15,6 +15,13 @@ export interface PaletteDragData {
 interface DrillPaletteProps {
   teamId: number;
   onAdd: (drill: DrillDTO) => void;
+  onView: (drill: DrillDTO) => void;
+}
+
+interface PaletteDrillProps {
+  drill: DrillDTO;
+  onAdd: (drill: DrillDTO) => void;
+  onView: (drill: DrillDTO) => void;
 }
 
 export const DrillCardContent = ({ drill }: { drill: DrillDTO }) => (
@@ -26,12 +33,18 @@ export const DrillCardContent = ({ drill }: { drill: DrillDTO }) => (
         <Clock className="h-3 w-3" />
         {drill.durationMinutes} min
       </span>
+      {drill.videoUrl && (
+        <span className="flex items-center gap-1" title="Has a video">
+          <Video className="h-3 w-3" />
+          <span className="sr-only">Has a video</span>
+        </span>
+      )}
       {!drill.isStarter && <span className="text-accent-700">Team</span>}
     </p>
   </div>
 );
 
-const PaletteDrill = ({ drill, onAdd }: { drill: DrillDTO; onAdd: (drill: DrillDTO) => void }) => {
+const PaletteDrill = ({ drill, onAdd, onView }: PaletteDrillProps) => {
   const dragData: PaletteDragData = { source: "palette", drill };
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: `${PALETTE_ID_PREFIX}${drill.id}`, data: dragData });
 
@@ -44,20 +57,31 @@ const PaletteDrill = ({ drill, onAdd }: { drill: DrillDTO; onAdd: (drill: DrillD
       }`}
     >
       <DrillCardContent drill={drill} />
-      <button
-        type="button"
-        onClick={() => onAdd(drill)}
-        className="flex-shrink-0 rounded-md p-1.5 text-primary-700 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500"
-        aria-label={`Add ${drill.title} to the plan`}
-        title="Add to the end of the plan"
-      >
-        <Plus className="h-4 w-4" />
-      </button>
+      <div className="flex flex-shrink-0 items-center">
+        <button
+          type="button"
+          onClick={() => onView(drill)}
+          className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
+          aria-label={`View ${drill.title}`}
+          title="View drill details and video"
+        >
+          <Eye className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onAdd(drill)}
+          className="rounded-md p-1.5 text-primary-700 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500"
+          aria-label={`Add ${drill.title} to the plan`}
+          title="Add to the end of the plan"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
     </li>
   );
 };
 
-export const DrillPalette = ({ teamId, onAdd }: DrillPaletteProps) => {
+export const DrillPalette = ({ teamId, onAdd, onView }: DrillPaletteProps) => {
   const { data: drills = [], isLoading, isError } = useDrills({ teamId });
   const { data: categories = [] } = useDrillCategories();
   const [category, setCategory] = useState("");
@@ -86,7 +110,7 @@ export const DrillPalette = ({ teamId, onAdd }: DrillPaletteProps) => {
         onChange={(e) => setCategory(e.target.value)}
         options={categoryOptions}
       />
-      <p className="text-xs text-neutral-500">Drag a drill into the timeline, or press + to add it at the end.</p>
+      <p className="text-xs text-neutral-500">Drag a drill into the timeline, or press + to add it at the end. Press the eye to see details and video.</p>
 
       {isLoading && <SkeletonRows count={5} label="Loading drills" />}
       {isError && <p className="text-sm text-danger-600">Couldn't load drills.</p>}
@@ -96,7 +120,7 @@ export const DrillPalette = ({ teamId, onAdd }: DrillPaletteProps) => {
 
       <ul className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto pr-1">
         {visibleDrills.map((drill) => (
-          <PaletteDrill key={drill.id} drill={drill} onAdd={onAdd} />
+          <PaletteDrill key={drill.id} drill={drill} onAdd={onAdd} onView={onView} />
         ))}
       </ul>
     </section>

@@ -95,7 +95,7 @@ public class PracticePlansController : ControllerBase
 
             var plan = await _planRepo.GetPlanForEvent(teamEventId);
             if (plan == null)
-                return NotFound($"Team event {teamEventId} has no practice plan");
+                return NoContent();
 
             return Ok(_mapper.Map<PracticePlanDTO>(plan));
         }
@@ -158,11 +158,16 @@ public class PracticePlansController : ControllerBase
             if (referenceProblem != null)
                 return referenceProblem;
 
-            var updated = await _planRepo.ReplacePlan(id, planDTO);
-            if (updated == null)
-                return NotFound($"Practice plan {id} not found");
-
-            return Ok(_mapper.Map<PracticePlanDTO>(updated));
+            var result = await _planRepo.ReplacePlan(id, planDTO);
+            return result.Outcome switch
+            {
+                ReplacePlanOutcome.NotFound => NotFound($"Practice plan {id} not found"),
+                ReplacePlanOutcome.Stale => Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "Someone else changed this plan",
+                    detail: "Someone else saved this plan after you opened it. Reload it to see their changes."),
+                _ => Ok(_mapper.Map<PracticePlanDTO>(result.Plan)),
+            };
         }
         catch (Exception ex)
         {

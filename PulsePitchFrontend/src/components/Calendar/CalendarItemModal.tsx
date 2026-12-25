@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { format, isSameDay } from "date-fns";
-import { Clock, Pencil, Trash2, Users } from "lucide-react";
+import { ClipboardList, Clock, Pencil, Trash2, Users } from "lucide-react";
 import { useDeleteTeamEvent, useEditTeamEvent, useGetEventsForDropdown } from "../../hooks/useEvents";
 import { useDeleteTeamGame, useEditTeamGame } from "../../hooks/UseGames";
 import { useTeams } from "../../hooks/useTeams";
+import { usePracticePlanForEvent } from "../../hooks/usePracticePlans";
 import { CalendarEventItem, CalendarGameItem, CalendarItem } from "../../hooks/useCalendarItems";
 import { toDateTimeInput } from "../../utils/calendar";
 import { Button, ConfirmDialog, Modal, ModalBody, ModalFooter } from "../ui";
@@ -76,6 +77,7 @@ export const CalendarItemModal = ({ item, onClose }: CalendarItemModalProps) => 
               </div>
             </dl>
             <ItemExtraDetails item={item} />
+            {item.kind === "event" && <PracticePlanLink teamEventId={item.id} teamId={item.team.id} onNavigate={onClose} />}
           </ModalBody>
           <ModalFooter className="justify-between">
             <div className="flex gap-2">
@@ -128,6 +130,33 @@ const ItemExtraDetails = ({ item }: { item: CalendarItem }) => {
       {typeName && <p className="text-sm text-neutral-500">{typeName}</p>}
       {item.source.description && <p className="whitespace-pre-line rounded-lg bg-neutral-50 px-4 py-3 text-sm text-neutral-700">{item.source.description}</p>}
     </>
+  );
+};
+
+interface PracticePlanLinkProps {
+  teamEventId: number;
+  teamId: number;
+  onNavigate: () => void;
+}
+
+const PracticePlanLink = ({ teamEventId, teamId, onNavigate }: PracticePlanLinkProps) => {
+  const { data: plan } = usePracticePlanForEvent(teamEventId);
+  if (!plan) return null;
+
+  return (
+    <Link
+      to={`/teams/${teamId}/practices/${plan.id}`}
+      onClick={onNavigate}
+      className="flex items-center gap-3 rounded-lg border border-primary-200 bg-primary-50 px-4 py-3 text-sm hover:bg-primary-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
+    >
+      <ClipboardList className="h-5 w-5 flex-shrink-0 text-primary-700" />
+      <span className="min-w-0">
+        <span className="block font-semibold text-primary-800">View practice plan</span>
+        <span className="block truncate text-primary-700">
+          {plan.items.length} {plan.items.length === 1 ? "block" : "blocks"} · {plan.items.reduce((sum, block) => sum + block.minutes, 0)} min
+        </span>
+      </span>
+    </Link>
   );
 };
 

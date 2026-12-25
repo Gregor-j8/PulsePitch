@@ -8,13 +8,17 @@ namespace PulsePitch.Interfaces
         public bool Any => DrillIds.Count > 0 || FormationIds.Count > 0 || PlayerIds.Count > 0;
     }
 
+    public enum ReplacePlanOutcome { Saved, NotFound, Stale }
+
+    public record ReplacePlanResult(ReplacePlanOutcome Outcome, PracticePlan? Plan);
+
     public interface IPracticePlanRepository
     {
         Task<List<PracticePlanSummaryDTO>> GetPlanSummaries(int teamId, bool scheduledOnly);
         Task<PracticePlan?> GetPlan(int id);
         Task<PracticePlan?> GetPlanForEvent(int teamEventId);
         Task<PracticePlan> CreatePlan(int teamId, bool isTemplate, SavePracticePlanDTO planDTO);
-        Task<PracticePlan?> ReplacePlan(int id, SavePracticePlanDTO planDTO);
+        Task<ReplacePlanResult> ReplacePlan(int id, SavePracticePlanDTO planDTO);
         Task<bool> DeletePlan(int id);
         Task<PracticePlan> CopyPlan(PracticePlan source, bool asTemplate, string? title);
         Task<PracticePlan> SchedulePlan(PracticePlan source, TeamEvent newEvent);

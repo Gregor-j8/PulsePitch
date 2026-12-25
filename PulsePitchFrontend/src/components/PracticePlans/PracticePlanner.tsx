@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
+import { isAxiosError } from "axios";
 import {
   Announcements,
   CollisionDetection,
@@ -30,9 +31,13 @@ import {
   useSchedulePracticePlan,
   useUpdatePracticePlan,
 } from "../../hooks/usePracticePlans";
+import { useGetFormationsByTeamId } from "../../hooks/useFormation";
+import { useWarnBeforeLeaving } from "../../hooks/useWarnBeforeLeaving";
 import { getApiErrorMessage } from "../../utils/apiError";
+import { DrillDetailModal } from "../Drills/DrillDetailModal";
 import { DrillCardContent, DrillPalette, PaletteDragData } from "./DrillPalette";
-import { PlanTimeline, TIMELINE_ID } from "./PlanTimeline";
+import { FormationOption, PlanTimeline, TIMELINE_ID } from "./PlanTimeline";
+import { usePlanRoster } from "./usePlanRoster";
 import { SchedulePlanModal } from "./SchedulePlanModal";
 import { PlanReadOnlyView } from "./PlanReadOnlyView";
 import {
@@ -113,6 +118,16 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
   const [draggedDrill, setDraggedDrill] = useState<DrillDTO | null>(null);
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [viewedDrill, setViewedDrill] = useState<DrillDTO | null>(null);
+  const [baseUpdatedAt, setBaseUpdatedAt] = useState(plan?.updatedAt ?? null);
+  const [hasConflict, setHasConflict] = useState(false);
+  const { refetch: refetchPlan } = usePracticePlan(plan?.id);
+  const { data: teamFormations } = useGetFormationsByTeamId(teamId);
+  const roster = usePlanRoster(teamId);
+  const formations = useMemo<FormationOption[]>(
+    () => (teamFormations ?? []).map((formation) => ({ id: formation.id, name: formation.name })),
+    [teamFormations],
+  );
 
   const isNew = plan === undefined;
   const isTemplate = plan?.isTemplate ?? startAsTemplate;
@@ -120,12 +135,7 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
   const problems = useMemo(() => validateDraft(draft), [draft]);
   const isBusy = createPlan.isPending || updatePlan.isPending || copyPlan.isPending || schedulePlan.isPending;
 
-  useEffect(() => {
-    if (!isDirty) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, [isDirty]);
+  useWarnBeforeLeaving(isDirty && !isBusy, "This practice plan has unsaved changes. Leave without saving?");
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -197,7 +207,7 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
 
   const showError = (error: unknown, fallback: string) => toast.error(getApiErrorMessage(error, fallback));
 
-  const saveDraft = async (): Promise<PracticePlanDTO | null> => {
+  const saveDraft = async ({ overwrite = false } = {}): Promise<PracticePlanDTO | null> => {
     if (problems.length > 0) {
       toast.error(problems[0]);
       return null;
@@ -205,14 +215,38 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
     const body = toSaveDTO(draft);
     try {
       const saved = plan
-        ? await updatePlan.mutateAsync({ id: plan.id, plan: body })
+        ? await updatePlan.mutateAsync({ id: plan.id, plan: { ...body, expectedUpdatedAt: overwrite ? null : baseUpdatedAt } })
         : await createPlan.mutateAsync({ ...body, teamId, isTemplate });
       setSavedSnapshot(JSON.stringify(body));
+      setBaseUpdatedAt(saved.updatedAt);
+      setHasConflict(false);
       return saved;
     } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 409) {
+        setHasConflict(true);
+        return null;
+      }
       showError(error, "Couldn't save the plan.");
       return null;
     }
+  };
+
+  const loadLatestVersion = async () => {
+    const { data: latest } = await refetchPlan();
+    if (!latest) {
+      toast.error("Couldn't load the latest version.");
+      return;
+    }
+    const latestDraft = draftFromPlan(latest);
+    setDraft(latestDraft);
+    setSavedSnapshot(JSON.stringify(toSaveDTO(latestDraft)));
+    setBaseUpdatedAt(latest.updatedAt);
+    setHasConflict(false);
+  };
+
+  const overwriteWithMine = async () => {
+    const saved = await saveDraft({ overwrite: true });
+    if (saved) toast.success("Your version was saved");
   };
 
   const handleSave = async () => {
@@ -305,6 +339,20 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
         }
       />
 
+      {hasConflict && (
+        <div role="alert" className="mb-4 flex flex-col gap-3 rounded-lg border border-warning-300 bg-warning-50 px-4 py-3 text-sm text-warning-900 sm:flex-row sm:items-center sm:justify-between">
+          <p>Someone else saved this plan after you opened it. Your changes haven't been saved.</p>
+          <div className="flex flex-shrink-0 gap-2">
+            <Button variant="outline" size="sm" onClick={loadLatestVersion} disabled={isBusy}>
+              Load their version
+            </Button>
+            <Button variant="danger" size="sm" onClick={overwriteWithMine} disabled={isBusy}>
+              Replace with mine
+            </Button>
+          </div>
+        </div>
+      )}
+
       {plan?.teamEventId && (
         <p className="mb-4 rounded-lg bg-primary-50 px-4 py-2 text-sm text-primary-800">
           This is the plan for a scheduled practice. Players on the team can see it. Edits here change only this practice.
@@ -322,7 +370,7 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[20rem_1fr]">
           <Card className="h-fit p-4">
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-500">Drill library</h2>
-            <DrillPalette teamId={teamId} onAdd={appendDrill} />
+            <DrillPalette teamId={teamId} onAdd={appendDrill} onView={setViewedDrill} />
           </Card>
 
           <div className="flex flex-col gap-6">
@@ -355,6 +403,7 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
               onRemoveBlock={removeBlock}
               onMoveBlock={moveBlock}
               onAddCustomBlock={() => setBlocks((blocks) => [...blocks, customBlock()])}
+              context={{ formations, roster, onViewDrill: setViewedDrill }}
             />
 
             {problems.length > 0 && (
@@ -375,6 +424,8 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
           )}
         </DragOverlay>
       </DndContext>
+
+      {viewedDrill && <DrillDetailModal drill={viewedDrill} onClose={() => setViewedDrill(null)} />}
 
       {isScheduleOpen && (
         <SchedulePlanModal

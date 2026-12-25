@@ -48,7 +48,7 @@ namespace PulsePitch.Repository
 
         public async Task<PracticePlan> CreatePlan(int teamId, bool isTemplate, SavePracticePlanDTO planDTO)
         {
-            var now = DateTime.Now;
+            var now = TimestampNow();
             var plan = new PracticePlan
             {
                 TeamId = teamId,
@@ -64,7 +64,7 @@ namespace PulsePitch.Repository
             return (await GetPlan(plan.Id))!;
         }
 
-        public async Task<PracticePlan?> ReplacePlan(int id, SavePracticePlanDTO planDTO)
+        public async Task<ReplacePlanResult> ReplacePlan(int id, SavePracticePlanDTO planDTO)
         {
             await using var transaction = await _context.Database.BeginTransactionAsync();
 
@@ -73,12 +73,15 @@ namespace PulsePitch.Repository
 
             var plan = await _context.PracticePlans.FirstOrDefaultAsync(p => p.Id == id);
             if (plan == null)
-                return null;
+                return new ReplacePlanResult(ReplacePlanOutcome.NotFound, null);
+
+            if (planDTO.ExpectedUpdatedAt != null && planDTO.ExpectedUpdatedAt.Value != plan.UpdatedAt)
+                return new ReplacePlanResult(ReplacePlanOutcome.Stale, null);
 
             await _context.PracticePlanItems.Where(i => i.PracticePlanId == id).ExecuteDeleteAsync();
 
             CopyPlanFields(planDTO, plan);
-            plan.UpdatedAt = DateTime.Now;
+            plan.UpdatedAt = TimestampNow();
             var newItems = BuildItems(planDTO);
             newItems.ForEach(item => item.PracticePlanId = id);
             await _context.PracticePlanItems.AddRangeAsync(newItems);
@@ -87,7 +90,7 @@ namespace PulsePitch.Repository
             await transaction.CommitAsync();
 
             _context.ChangeTracker.Clear();
-            return await GetPlan(id);
+            return new ReplacePlanResult(ReplacePlanOutcome.Saved, await GetPlan(id));
         }
 
         public async Task<bool> DeletePlan(int id)
@@ -166,7 +169,7 @@ namespace PulsePitch.Repository
             var sourcePlayerIds = source.Items.SelectMany(i => i.Groups).SelectMany(g => g.Players).Select(p => p.PlayerId).Distinct().ToList();
             var stillOnTeam = (await ActiveMemberIds(source.TeamId, sourcePlayerIds)).ToHashSet();
 
-            var now = DateTime.Now;
+            var now = TimestampNow();
             return new PracticePlan
             {
                 TeamId = source.TeamId,
@@ -196,6 +199,14 @@ namespace PulsePitch.Repository
                     }).ToList(),
                 }).ToList(),
             };
+        }
+
+        // Postgres keeps microseconds but DateTime has 100ns ticks; trimming here means the UpdatedAt a client
+        // reads back is exactly the stored value, so the stale-save check can compare for equality.
+        private static DateTime TimestampNow()
+        {
+            var now = DateTime.Now;
+            return new DateTime(now.Ticks - now.Ticks % 10, now.Kind);
         }
 
         private static void CopyPlanFields(SavePracticePlanDTO planDTO, PracticePlan plan)

@@ -18,6 +18,11 @@ export const fetchPracticePlan = async (id: number): Promise<PracticePlanDTO> =>
   return data;
 };
 
+export const fetchPracticePlanForEvent = async (teamEventId: number): Promise<PracticePlanDTO | null> => {
+  const { data } = await axiosClient.get<PracticePlanDTO | ''>(`/practiceplans/event/${teamEventId}`);
+  return data || null;
+};
+
 export const createPracticePlan = async (plan: CreatePracticePlanDTO): Promise<PracticePlanDTO> => {
   const { data } = await axiosClient.post<PracticePlanDTO>('/practiceplans', plan);
   return data;

@@ -80,6 +80,7 @@ public class SavePracticePlanDTO
     public int PlannedMinutes { get; set; }
     [Required, MaxLength(50)]
     public List<SavePracticePlanItemDTO> Items { get; set; } = new();
+    public DateTime? ExpectedUpdatedAt { get; set; }
 }
 
 public class CreatePracticePlanDTO : SavePracticePlanDTO
