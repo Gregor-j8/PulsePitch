@@ -14,15 +14,13 @@ namespace PulsePitch.Controllers;
 public class DrillsController : ControllerBase
 {
     private readonly IDrillRepository _drillRepo;
-    private readonly ITeamEventRepository _teamEventRepo;
     private readonly ITeamAuthorizationService _authService;
     private readonly IMapper _mapper;
     private readonly ILogger<DrillsController> _logger;
 
-    public DrillsController(IDrillRepository drillRepo, ITeamEventRepository teamEventRepo, ITeamAuthorizationService authService, IMapper mapper, ILogger<DrillsController> logger)
+    public DrillsController(IDrillRepository drillRepo, ITeamAuthorizationService authService, IMapper mapper, ILogger<DrillsController> logger)
     {
         _drillRepo = drillRepo;
-        _teamEventRepo = teamEventRepo;
         _authService = authService;
         _mapper = mapper;
         _logger = logger;
@@ -169,69 +167,6 @@ public class DrillsController : ControllerBase
         {
             _logger.LogError(ex, "Error deleting drill {DrillId}", id);
             return StatusCode(500, new { message = "An error occurred while deleting the drill" });
-        }
-    }
-
-    [HttpGet("session/{teamEventId}")]
-    public async Task<ActionResult<IEnumerable<SessionPlanItemDTO>>> GetSessionPlan(int teamEventId)
-    {
-        try
-        {
-            var userId = User.GetIdentityUserId();
-            if (userId == null)
-                return Unauthorized();
-
-            var teamEvent = await _teamEventRepo.GetByIdEvent(teamEventId);
-            if (teamEvent == null)
-                return NotFound($"Team event {teamEventId} not found");
-
-            if (!await _authService.IsTeamMember(teamEvent.TeamId, userId))
-                return Forbid();
-
-            var plan = await _drillRepo.GetSessionPlan(teamEventId);
-            return Ok(_mapper.Map<List<SessionPlanItemDTO>>(plan));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error retrieving session plan for event {TeamEventId}", teamEventId);
-            return StatusCode(500, new { message = "An error occurred while retrieving the session plan" });
-        }
-    }
-
-    [HttpPut("session/{teamEventId}")]
-    public async Task<ActionResult<IEnumerable<SessionPlanItemDTO>>> SaveSessionPlan(int teamEventId, [FromBody] SaveSessionPlanDTO planDTO)
-    {
-        try
-        {
-            var userId = User.GetIdentityUserId();
-            if (userId == null)
-                return Unauthorized();
-
-            var teamEvent = await _teamEventRepo.GetByIdEvent(teamEventId);
-            if (teamEvent == null)
-                return NotFound($"Team event {teamEventId} not found");
-
-            if (!await _authService.CanManageDrills(teamEvent.TeamId, userId))
-                return Forbid();
-
-            var requestedIds = planDTO.Items.Select(item => item.DrillId).ToList();
-            var foundDrills = await _drillRepo.GetDrillsByIds(requestedIds);
-            var usableIds = foundDrills
-                .Where(d => d.TeamId == null || d.TeamId == teamEvent.TeamId)
-                .Select(d => d.Id)
-                .ToHashSet();
-
-            var unusableIds = requestedIds.Where(id => !usableIds.Contains(id)).Distinct().ToList();
-            if (unusableIds.Count > 0)
-                return Problem(detail: $"These drills don't exist or belong to another team: {string.Join(", ", unusableIds)}", statusCode: StatusCodes.Status400BadRequest);
-
-            var plan = await _drillRepo.ReplaceSessionPlan(teamEventId, planDTO.Items);
-            return Ok(_mapper.Map<List<SessionPlanItemDTO>>(plan));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error saving session plan for event {TeamEventId}", teamEventId);
-            return StatusCode(500, new { message = "An error occurred while saving the session plan" });
         }
     }
 

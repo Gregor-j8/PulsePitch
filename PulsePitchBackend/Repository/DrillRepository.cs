@@ -73,42 +73,21 @@ namespace PulsePitch.Repository
 
         public async Task<bool> DeleteDrill(int id)
         {
-            var deletedRows = await _context.Drills.Where(d => d.Id == id).ExecuteDeleteAsync();
-            return deletedRows > 0;
-        }
-
-        public async Task<List<TeamEventDrill>> GetSessionPlan(int teamEventId)
-        {
-            return await _context.TeamEventDrills.AsNoTracking()
-                .Include(ted => ted.Drill)
-                .Where(ted => ted.TeamEventId == teamEventId)
-                .OrderBy(ted => ted.Order)
-                .ToListAsync();
-        }
-
-        public async Task<List<TeamEventDrill>> ReplaceSessionPlan(int teamEventId, List<SessionPlanEntryDTO> entries)
-        {
             await using var transaction = await _context.Database.BeginTransactionAsync();
 
-            // Row lock makes concurrent saves of the same plan run one after another instead of colliding on the unique index.
-            await _context.Database.ExecuteSqlInterpolatedAsync($@"SELECT 1 FROM ""TeamEvents"" WHERE ""Id"" = {teamEventId} FOR UPDATE");
+            var title = await _context.Drills.Where(d => d.Id == id).Select(d => d.Title).FirstOrDefaultAsync();
+            if (title == null)
+                return false;
 
-            // Delete first in its own statement so the unique (TeamEventId, Order) index never sees two rows at once.
-            await _context.TeamEventDrills.Where(ted => ted.TeamEventId == teamEventId).ExecuteDeleteAsync();
+            await _context.PracticePlanItems
+                .Where(i => i.DrillId == id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(i => i.CustomTitle, title)
+                    .SetProperty(i => i.DrillId, (int?)null));
 
-            var newItems = entries.Select((entry, index) => new TeamEventDrill
-            {
-                TeamEventId = teamEventId,
-                DrillId = entry.DrillId,
-                Order = index,
-                Minutes = entry.Minutes,
-            }).ToList();
-
-            await _context.TeamEventDrills.AddRangeAsync(newItems);
-            await _context.SaveChangesAsync();
+            var deletedRows = await _context.Drills.Where(d => d.Id == id).ExecuteDeleteAsync();
             await transaction.CommitAsync();
-
-            return await GetSessionPlan(teamEventId);
+            return deletedRows > 0;
         }
     }
 }

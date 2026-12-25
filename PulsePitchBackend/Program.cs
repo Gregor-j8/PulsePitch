@@ -108,6 +108,7 @@ builder.Services.AddScoped<IChatRoomRepository, ChatRoomRepository>();
 builder.Services.AddScoped<ITeamAuthorizationService, TeamAuthorizationService>();
 builder.Services.AddScoped<IActivityRepository, ActivityRepository>();
 builder.Services.AddScoped<IDrillRepository, DrillRepository>();
+builder.Services.AddScoped<IPracticePlanRepository, PracticePlanRepository>();
 
 var app = builder.Build();
 
