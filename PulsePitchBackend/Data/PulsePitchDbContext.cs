@@ -24,7 +24,10 @@ namespace PulsePitch.Data
         public DbSet<Message> Messages { get; set; }
         public DbSet<MatchRequest> MatchRequest { get; set; }
         public DbSet<Drill> Drills { get; set; }
-        public DbSet<TeamEventDrill> TeamEventDrills { get; set; }
+        public DbSet<PracticePlan> PracticePlans { get; set; }
+        public DbSet<PracticePlanItem> PracticePlanItems { get; set; }
+        public DbSet<PracticePlanItemGroup> PracticePlanItemGroups { get; set; }
+        public DbSet<PracticePlanItemGroupPlayer> PracticePlanItemGroupPlayers { get; set; }
 
         public PulsePitchDbContext(DbContextOptions<PulsePitchDbContext> options, IConfiguration configuration)
             : base(options)
@@ -44,7 +47,10 @@ namespace PulsePitch.Data
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.ApplyConfiguration(new DrillConfiguration());
-            modelBuilder.ApplyConfiguration(new TeamEventDrillConfiguration());
+            modelBuilder.ApplyConfiguration(new PracticePlanConfiguration());
+            modelBuilder.ApplyConfiguration(new PracticePlanItemConfiguration());
+            modelBuilder.ApplyConfiguration(new PracticePlanItemGroupConfiguration());
+            modelBuilder.ApplyConfiguration(new PracticePlanItemGroupPlayerConfiguration());
 
             modelBuilder.Entity<TeamGame>()
                 .HasOne(g => g.AwayTeam)

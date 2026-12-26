@@ -148,6 +148,14 @@ public class ApiFactory : WebApplicationFactory<DrillsController>, IAsyncLifetim
         return drill.Id;
     });
 
+    public Task<int> CreateFormationAsync(int teamId) => WithDb(async db =>
+    {
+        var formation = new Formations { Name = "4-3-3", Description = "Created by a test", TeamId = teamId };
+        db.Formations.Add(formation);
+        await db.SaveChangesAsync();
+        return formation.Id;
+    });
+
     private async Task<T> WithDb<T>(Func<PulsePitchDbContext, Task<T>> work)
     {
         await using var scope = Services.CreateAsyncScope();

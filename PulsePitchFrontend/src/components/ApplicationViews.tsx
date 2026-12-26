@@ -8,6 +8,8 @@ import { Profile } from "./Profile/Profile";
 import { TacticalView } from "./TacticalView/TacticalView";
 import { FormationEditorPage } from "./TacticalView/FormationEditorPage";
 import { DrillLibrary } from "./Drills/DrillLibrary";
+import { PracticePlanList } from "./PracticePlans/PracticePlanList";
+import { PracticePlanner } from "./PracticePlans/PracticePlanner";
 import { Inbox } from "./Inbox/Inbox";
 import { Dashboard } from "./Dashboard";
 import { FindTeam } from "./Teams/FindTeam";
@@ -60,7 +62,6 @@ export default function ApplicationViews({ loggedInUser, setLoggedInUser, refres
           }
         />
         <Route path="inbox" element={<Inbox loggedInUser={loggedInUser} />} />
-        <Route path="drills" element={<DrillLibrary loggedInUser={loggedInUser} />} />
         <Route path="profile/:id" element={<Profile loggedInUser={loggedInUser} />} />
         <Route
           path="video"
@@ -83,6 +84,10 @@ export default function ApplicationViews({ loggedInUser, setLoggedInUser, refres
           <Route path="roster" element={<TeamRoster />} />
           <Route path="tactics" element={<TacticalView />} />
           <Route path="tactics/:formationId" element={<FormationEditorPage />} />
+          <Route path="drills" element={<DrillLibrary />} />
+          <Route path="practices" element={<PracticePlanList />} />
+          <Route path="practices/new" element={<PracticePlanner />} />
+          <Route path="practices/:planId" element={<PracticePlanner />} />
           <Route path="settings" element={<TeamSettingsPage />} />
         </Route>
 
@@ -90,6 +95,7 @@ export default function ApplicationViews({ loggedInUser, setLoggedInUser, refres
         <Route path="browse-teams" element={<Navigate to="/teams" replace />} />
         <Route path="team" element={<Navigate to={preferredTeamPath("")} replace />} />
         <Route path="pitch" element={<Navigate to={preferredTeamPath("/tactics")} replace />} />
+        <Route path="drills" element={<Navigate to={preferredTeamPath("/drills")} replace />} />
 
         <Route path="*" element={<NotFound />} />
       </Route>

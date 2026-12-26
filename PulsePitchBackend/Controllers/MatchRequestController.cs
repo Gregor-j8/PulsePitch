@@ -34,7 +34,8 @@ public class MatchRequestController : ControllerBase
     private Task<int?> FindTeamManagerProfileId(int teamId) =>
         _context.PlayerTeams
             .AsNoTracking()
-            .Where(pt => pt.TeamId == teamId && pt.Role == "Manager" && (pt.Status == null || pt.Status == "accepted"))
+            .WhereActive()
+            .Where(pt => pt.TeamId == teamId && pt.Role == "Manager")
             .OrderBy(pt => pt.Id)
             .Select(pt => (int?)pt.PlayerId)
             .FirstOrDefaultAsync();

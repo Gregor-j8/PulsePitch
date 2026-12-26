@@ -25,21 +25,3 @@ public class DrillConfiguration : IEntityTypeConfiguration<Drill>
         builder.HasData(DrillSeedData.StarterDrills);
     }
 }
-
-public class TeamEventDrillConfiguration : IEntityTypeConfiguration<TeamEventDrill>
-{
-    public void Configure(EntityTypeBuilder<TeamEventDrill> builder)
-    {
-        builder.HasOne(ted => ted.TeamEvent)
-            .WithMany()
-            .HasForeignKey(ted => ted.TeamEventId)
-            .OnDelete(DeleteBehavior.Cascade);
-
-        builder.HasOne(ted => ted.Drill)
-            .WithMany()
-            .HasForeignKey(ted => ted.DrillId)
-            .OnDelete(DeleteBehavior.Cascade);
-
-        builder.HasIndex(ted => new { ted.TeamEventId, ted.Order }).IsUnique();
-    }
-}

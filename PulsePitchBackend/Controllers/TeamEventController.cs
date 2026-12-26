@@ -38,11 +38,19 @@ public class EventController : ControllerBase
     {
         try
         {
+            var identityUserId = User.GetIdentityUserId();
+            if (identityUserId == null)
+                return Unauthorized();
+
+            var callerProfileId = await _authService.GetUserProfileId(identityUserId);
+            if (callerProfileId != userId && !await _authService.IsAdmin(identityUserId))
+                return Forbid();
+
             var events = await _eventRepo.GetAllEvent();
             var playerTeams = await _PlayerTeamRepo.GetAllPlayerTeams();
             var teamEventDtos = _mapper.Map<List<TeamEventDTO>>(events);
 
-            var teams = playerTeams.Where(pt => pt.PlayerId == userId).ToList();
+            var teams = playerTeams.Where(pt => pt.PlayerId == userId && pt.IsActive()).ToList();
             var currentTeamEvents = teamEventDtos.Where(te => teams.Any(t => te.TeamId == t.TeamId)).ToList();
 
             return Ok(currentTeamEvents);
@@ -59,9 +67,16 @@ public class EventController : ControllerBase
     {
         try
         {
+            var identityUserId = User.GetIdentityUserId();
+            if (identityUserId == null)
+                return Unauthorized();
+
             var ev = await _eventRepo.GetByIdEvent(id);
             if (ev == null)
                 return NotFound($"Team event {id} not found");
+
+            if (!await _authService.IsTeamMember(ev.TeamId, identityUserId))
+                return Forbid();
 
             var eventDto = _mapper.Map<TeamEventDTO>(ev);
             return Ok(eventDto);

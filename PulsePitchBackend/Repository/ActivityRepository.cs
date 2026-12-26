@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PulsePitch.Data;
 using PulsePitch.DTO;
+using PulsePitch.Extensions;
 using PulsePitch.Interfaces;
 
 namespace PulsePitch.Repository
@@ -9,7 +10,6 @@ namespace PulsePitch.Repository
     {
         private static readonly string[] StaffRoles = { "Manager", "Coach" };
         private const string PendingStatus = "pending";
-        private const string AcceptedStatus = "accepted";
         private const string UnplayedResult = "TBD";
         private const int MessagePreviewLength = 80;
 
@@ -25,7 +25,8 @@ namespace PulsePitch.Repository
             var now = DateTime.Now;
 
             var memberships = await _context.PlayerTeams
-                .Where(pt => pt.PlayerId == userProfileId && (pt.Status == null || pt.Status == AcceptedStatus))
+                .WhereActive()
+                .Where(pt => pt.PlayerId == userProfileId)
                 .Select(pt => new { pt.TeamId, pt.Role })
                 .ToListAsync();
 
@@ -104,7 +105,7 @@ namespace PulsePitch.Repository
                 .Include(pt => pt.Team)
                 .Where(pt => teamIds.Contains(pt.TeamId)
                              && pt.PlayerId != userProfileId
-                             && pt.Status == AcceptedStatus
+                             && pt.Status == PlayerTeamMembershipExtensions.AcceptedStatus
                              && pt.RespondedAt != null)
                 .OrderByDescending(pt => pt.RespondedAt)
                 .Take(limit)

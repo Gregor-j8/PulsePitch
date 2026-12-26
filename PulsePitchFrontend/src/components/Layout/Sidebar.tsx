@@ -1,5 +1,6 @@
 import { NavLink, useMatch, useNavigate } from "react-router-dom";
 import {
+  CalendarCheck,
   CalendarDays,
   ClipboardList,
   Goal,
@@ -74,7 +75,6 @@ export const Sidebar = ({ loggedInUser, isOpen, onClose, onLogout }: SidebarProp
     { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
     { to: "/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/inbox", label: "Inbox", icon: Inbox },
-    { to: "/drills", label: "Drills", icon: Dumbbell },
     { to: "/teams", label: "Find a Team", icon: Search, end: true },
   ];
 
@@ -84,6 +84,8 @@ export const Sidebar = ({ loggedInUser, isOpen, onClose, onLogout }: SidebarProp
         { to: teamBase, label: "Overview", icon: Shield, end: true },
         { to: `${teamBase}/roster`, label: "Roster", icon: Users },
         { to: `${teamBase}/tactics`, label: "Tactics", icon: ClipboardList },
+        { to: `${teamBase}/drills`, label: "Drills", icon: Dumbbell },
+        { to: `${teamBase}/practices`, label: "Practice Plans", icon: CalendarCheck },
         ...(isTeamManager(selectedTeamRole) ? [{ to: `${teamBase}/settings`, label: "Settings", icon: Settings }] : []),
       ]
     : [];

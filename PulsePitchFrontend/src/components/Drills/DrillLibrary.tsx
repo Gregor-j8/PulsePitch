@@ -1,32 +1,23 @@
 import { useMemo, useState } from "react";
 import { ClipboardList, Clock, Play, Plus, Search, Users } from "lucide-react";
 import { Button, Card, EmptyState, Input, PageHeader, Select, SkeletonRows } from "../ui";
-import { UserProfileDTO } from "../../types";
 import { DrillDTO } from "../../types/drills";
 import { useDrillCategories, useDrills } from "../../hooks/useDrills";
-import { useTeams } from "../../hooks/useTeams";
-import { getActiveMemberships, getPreferredTeamId, getTeamRole, isTeamStaff, rememberTeam } from "../../utils/teamMembership";
+import { useCurrentTeam } from "../../hooks/useCurrentTeam";
 import { DrillDetailModal } from "./DrillDetailModal";
 import { CreateDrillModal } from "./CreateDrillModal";
 import { formatPlayers } from "./drillFormat";
 import { getThumbnailUrl } from "./videoEmbed";
 
-interface DrillLibraryProps {
-  loggedInUser: UserProfileDTO;
-}
-
-export const DrillLibrary = ({ loggedInUser }: DrillLibraryProps) => {
-  const { data: allTeams = [] } = useTeams();
+export const DrillLibrary = () => {
+  const { loggedInUser, teamId, isStaff } = useCurrentTeam();
   const { data: categories = [] } = useDrillCategories();
 
-  const [chosenTeamId, setChosenTeamId] = useState<number | undefined>();
   const [category, setCategory] = useState("");
   const [search, setSearch] = useState("");
   const [selectedDrill, setSelectedDrill] = useState<DrillDTO | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-  const memberships = getActiveMemberships(loggedInUser);
-  const teamId = chosenTeamId ?? getPreferredTeamId(loggedInUser);
   const { data: drills = [], isLoading, isError } = useDrills({ teamId });
 
   const visibleDrills = useMemo(() => {
@@ -38,13 +29,8 @@ export const DrillLibrary = ({ loggedInUser }: DrillLibraryProps) => {
     });
   }, [drills, category, search]);
 
-  const canManageTeamDrills =
-    teamId !== undefined && (isTeamStaff(getTeamRole(loggedInUser, teamId)) || !!loggedInUser.roles?.includes("Admin"));
+  const canManageTeamDrills = isStaff || !!loggedInUser.roles?.includes("Admin");
 
-  const teamOptions = memberships.map((membership) => ({
-    value: membership.teamId,
-    label: allTeams.find((team) => team.id === membership.teamId)?.name ?? `Team ${membership.teamId}`,
-  }));
   const categoryOptions = [{ value: "", label: "All categories" }, ...categories.map((c) => ({ value: c, label: c }))];
 
   return (
@@ -63,19 +49,7 @@ export const DrillLibrary = ({ loggedInUser }: DrillLibraryProps) => {
         }
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {teamOptions.length > 0 && (
-          <Select
-            label="Team"
-            value={teamId ?? ""}
-            onChange={(e) => {
-              const nextTeamId = Number(e.target.value);
-              setChosenTeamId(nextTeamId);
-              rememberTeam(nextTeamId);
-            }}
-            options={teamOptions}
-          />
-        )}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Select
           label="Category"
           value={category}
@@ -161,7 +135,7 @@ export const DrillLibrary = ({ loggedInUser }: DrillLibraryProps) => {
         />
       )}
 
-      {isCreateOpen && teamId !== undefined && (
+      {isCreateOpen && (
         <CreateDrillModal teamId={teamId} categories={categories} onClose={() => setIsCreateOpen(false)} />
       )}
     </div>

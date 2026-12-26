@@ -24,7 +24,13 @@ public class AutoMapperProfiles : Profile
         CreateMap<Drill, DrillDTO>()
             .ForMember(dto => dto.IsStarter, opt => opt.MapFrom(drill => drill.TeamId == null));
         CreateMap<UpsertDrillDTO, Drill>();
-        CreateMap<TeamEventDrill, SessionPlanItemDTO>();
+        CreateMap<PracticePlan, PracticePlanDTO>()
+            .ForMember(dto => dto.EventStart, opt => opt.MapFrom(plan => plan.TeamEvent != null ? plan.TeamEvent.Start : (DateTime?)null))
+            .ForMember(dto => dto.EventEnd, opt => opt.MapFrom(plan => plan.TeamEvent != null ? plan.TeamEvent.End : (DateTime?)null));
+        CreateMap<PracticePlanItem, PracticePlanItemDTO>()
+            .ForMember(dto => dto.FormationName, opt => opt.MapFrom(item => item.Formation != null ? item.Formation.Name : null));
+        CreateMap<PracticePlanItemGroup, PracticePlanGroupDTO>()
+            .ForMember(dto => dto.PlayerIds, opt => opt.MapFrom(group => group.Players.Select(p => p.PlayerId)));
         CreateMap<Formations, FormationsDTO>().ReverseMap();
         CreateMap<PlayersInFormation, PlayersInFormationDTO>().ReverseMap();
         CreateMap<WalkthroughPlanner, WalkthroughPlannerDTO>()
