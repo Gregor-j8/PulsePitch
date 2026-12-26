@@ -11,6 +11,7 @@ import { CalendarEventItem, CalendarGameItem, CalendarItem } from "../../hooks/u
 import { toDateTimeInput } from "../../utils/calendar";
 import { Button, ConfirmDialog, Modal, ModalBody, ModalFooter } from "../ui";
 import { KindBadge } from "./AgendaList";
+import { AttachPracticePlan } from "./AttachPracticePlan";
 import { EventFields, GameFields } from "./CalendarFormFields";
 import { EventFormValues, FormErrors, GameFormValues, hasErrors, validateEvent, validateGame } from "./calendarForms";
 
@@ -77,7 +78,9 @@ export const CalendarItemModal = ({ item, onClose }: CalendarItemModalProps) => 
               </div>
             </dl>
             <ItemExtraDetails item={item} />
-            {item.kind === "event" && <PracticePlanLink teamEventId={item.id} teamId={item.team.id} onNavigate={onClose} />}
+            {item.kind === "event" && (
+              <PracticePlanLink teamEventId={item.id} teamId={item.team.id} canManage={item.canManage} onNavigate={onClose} />
+            )}
           </ModalBody>
           <ModalFooter className="justify-between">
             <div className="flex gap-2">
@@ -136,11 +139,13 @@ const ItemExtraDetails = ({ item }: { item: CalendarItem }) => {
 interface PracticePlanLinkProps {
   teamEventId: number;
   teamId: number;
+  canManage: boolean;
   onNavigate: () => void;
 }
 
-const PracticePlanLink = ({ teamEventId, teamId, onNavigate }: PracticePlanLinkProps) => {
+const PracticePlanLink = ({ teamEventId, teamId, canManage, onNavigate }: PracticePlanLinkProps) => {
   const { data: plan } = usePracticePlanForEvent(teamEventId);
+  if (plan === null && canManage) return <AttachPracticePlan teamEventId={teamEventId} teamId={teamId} onDone={onNavigate} />;
   if (!plan) return null;
 
   return (

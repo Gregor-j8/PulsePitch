@@ -89,6 +89,11 @@ public class CreatePracticePlanDTO : SavePracticePlanDTO
     public bool IsTemplate { get; set; }
 }
 
+public class AttachPracticePlanDTO
+{
+    public int? SourcePlanId { get; set; }
+}
+
 public class CopyPracticePlanDTO
 {
     public bool AsTemplate { get; set; }

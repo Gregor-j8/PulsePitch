@@ -106,6 +106,52 @@ public class PracticePlansController : ControllerBase
         }
     }
 
+    [HttpPost("event/{teamEventId}")]
+    public async Task<ActionResult<PracticePlanDTO>> AttachPlanToEvent(int teamEventId, [FromBody] AttachPracticePlanDTO attachDTO)
+    {
+        try
+        {
+            var userId = User.GetIdentityUserId();
+            if (userId == null)
+                return Unauthorized();
+
+            var teamEvent = await _teamEventRepo.GetByIdEvent(teamEventId);
+            if (teamEvent == null)
+                return NotFound($"Team event {teamEventId} not found");
+
+            if (!await _authService.CanManageDrills(teamEvent.TeamId, userId)
+                || !await _authService.CanManageSchedule(teamEvent.TeamId, userId))
+                return Forbid();
+
+            PracticePlan? source = null;
+            if (attachDTO.SourcePlanId != null)
+            {
+                source = await _planRepo.GetPlan(attachDTO.SourcePlanId.Value);
+                if (source == null || source.TeamId != teamEvent.TeamId)
+                {
+                    ModelState.AddModelError(nameof(attachDTO.SourcePlanId), "That plan doesn't belong to this event's team.");
+                    return ValidationProblem(ModelState);
+                }
+            }
+
+            var attached = await _planRepo.GetPlanForEvent(teamEventId) == null
+                ? await _planRepo.AttachPlanToEvent(teamEvent, source)
+                : null;
+            if (attached == null)
+                return Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "This event already has a plan",
+                    detail: "This event already has a practice plan. Open it from the calendar instead.");
+
+            return CreatedAtAction(nameof(GetPlan), new { id = attached.Id }, _mapper.Map<PracticePlanDTO>(attached));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error attaching a practice plan to event {TeamEventId}", teamEventId);
+            return StatusCode(500, new { message = "An error occurred while adding the practice plan" });
+        }
+    }
+
     [HttpPost]
     public async Task<ActionResult<PracticePlanDTO>> CreatePlan([FromBody] CreatePracticePlanDTO planDTO)
     {

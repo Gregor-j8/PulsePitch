@@ -71,6 +71,10 @@ export interface CreatePracticePlanDTO extends SavePracticePlanDTO {
   isTemplate: boolean;
 }
 
+export interface AttachPracticePlanDTO {
+  sourcePlanId: number | null;
+}
+
 export interface CopyPracticePlanDTO {
   asTemplate: boolean;
   title?: string;

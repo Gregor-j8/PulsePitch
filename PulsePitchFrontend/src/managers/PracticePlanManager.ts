@@ -1,5 +1,6 @@
 import axiosClient from './AxiosClient';
 import {
+  AttachPracticePlanDTO,
   CopyPracticePlanDTO,
   CreatePracticePlanDTO,
   PracticePlanDTO,
@@ -21,6 +22,11 @@ export const fetchPracticePlan = async (id: number): Promise<PracticePlanDTO> =>
 export const fetchPracticePlanForEvent = async (teamEventId: number): Promise<PracticePlanDTO | null> => {
   const { data } = await axiosClient.get<PracticePlanDTO | ''>(`/practiceplans/event/${teamEventId}`);
   return data || null;
+};
+
+export const attachPracticePlanToEvent = async (teamEventId: number, attach: AttachPracticePlanDTO): Promise<PracticePlanDTO> => {
+  const { data } = await axiosClient.post<PracticePlanDTO>(`/practiceplans/event/${teamEventId}`, attach);
+  return data;
 };
 
 export const createPracticePlan = async (plan: CreatePracticePlanDTO): Promise<PracticePlanDTO> => {

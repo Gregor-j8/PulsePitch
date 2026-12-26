@@ -22,6 +22,7 @@ namespace PulsePitch.Interfaces
         Task<bool> DeletePlan(int id);
         Task<PracticePlan> CopyPlan(PracticePlan source, bool asTemplate, string? title);
         Task<PracticePlan> SchedulePlan(PracticePlan source, TeamEvent newEvent);
+        Task<PracticePlan?> AttachPlanToEvent(TeamEvent teamEvent, PracticePlan? source);
         Task<PlanReferenceProblems> FindReferencesOutsideTeam(int teamId, SavePracticePlanDTO planDTO);
     }
 }

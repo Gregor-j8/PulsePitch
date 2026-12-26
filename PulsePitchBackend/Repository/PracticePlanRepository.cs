@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using PulsePitch.Data;
 using PulsePitch.DTO;
 using PulsePitch.Interfaces;
@@ -9,6 +10,9 @@ namespace PulsePitch.Repository
     public class PracticePlanRepository : IPracticePlanRepository
     {
         private const string AcceptedStatus = "accepted";
+        private const string OnePlanPerEventIndex = "IX_PracticePlans_TeamEventId";
+        private const int MaxPlannedMinutes = 600;
+        private const int MaxTitleLength = 120;
         private readonly PulsePitchDbContext _context;
 
         public PracticePlanRepository(PulsePitchDbContext context)
@@ -123,6 +127,26 @@ namespace PulsePitch.Repository
             return (await GetPlan(copy.Id))!;
         }
 
+        public async Task<PracticePlan?> AttachPlanToEvent(TeamEvent teamEvent, PracticePlan? source)
+        {
+            var plan = source == null ? BlankPlanFor(teamEvent) : await BuildCopy(source, asTemplate: false, title: null);
+            plan.TeamEventId = teamEvent.Id;
+            await _context.PracticePlans.AddAsync(plan);
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
+                && pg.ConstraintName == OnePlanPerEventIndex)
+            {
+                _context.ChangeTracker.Clear();
+                return null;
+            }
+
+            return await GetPlan(plan.Id);
+        }
+
         public async Task<PlanReferenceProblems> FindReferencesOutsideTeam(int teamId, SavePracticePlanDTO planDTO)
         {
             var drillIds = planDTO.Items.Where(i => i.DrillId != null).Select(i => i.DrillId!.Value).Distinct().ToList();
@@ -207,6 +231,21 @@ namespace PulsePitch.Repository
         {
             var now = DateTime.Now;
             return new DateTime(now.Ticks - now.Ticks % 10, now.Kind);
+        }
+
+        private static PracticePlan BlankPlanFor(TeamEvent teamEvent)
+        {
+            var now = TimestampNow();
+            var title = string.IsNullOrWhiteSpace(teamEvent.Title) ? "Practice" : teamEvent.Title.Trim();
+            var eventMinutes = (int)Math.Round((teamEvent.End - teamEvent.Start).TotalMinutes);
+            return new PracticePlan
+            {
+                TeamId = teamEvent.TeamId,
+                Title = title.Length > MaxTitleLength ? title[..MaxTitleLength] : title,
+                PlannedMinutes = Math.Clamp(eventMinutes, 1, MaxPlannedMinutes),
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
         }
 
         private static void CopyPlanFields(SavePracticePlanDTO planDTO, PracticePlan plan)

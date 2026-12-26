@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import {
+  attachPracticePlanToEvent,
   copyPracticePlan,
   createPracticePlan,
   deletePracticePlan,
@@ -10,6 +11,7 @@ import {
   updatePracticePlan,
 } from '../managers/PracticePlanManager';
 import {
+  AttachPracticePlanDTO,
   CopyPracticePlanDTO,
   CreatePracticePlanDTO,
   PracticePlanDTO,
@@ -60,6 +62,11 @@ export const useCreatePracticePlan = () =>
 
 export const useUpdatePracticePlan = () =>
   useInvalidatingMutation(({ id, plan }: { id: number; plan: SavePracticePlanDTO }) => updatePracticePlan(id, plan));
+
+export const useAttachPracticePlan = () =>
+  useInvalidatingMutation(({ teamEventId, attach }: { teamEventId: number; attach: AttachPracticePlanDTO }) =>
+    attachPracticePlanToEvent(teamEventId, attach),
+  );
 
 export const useCopyPracticePlan = () =>
   useInvalidatingMutation(({ id, copy }: { id: number; copy: CopyPracticePlanDTO }) => copyPracticePlan(id, copy));
