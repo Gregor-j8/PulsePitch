@@ -98,7 +98,6 @@ def goalkeeper_slot(team_xy: np.ndarray, own_goal_x: float) -> int:
     return int(np.argmin(mean_distance))
 
 
-
 def goalkeepers_by_period(tracks: MatchTracks) -> dict[tuple[int, int], int]:
     keepers = {}
     for period in np.unique(tracks.periods):

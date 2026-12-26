@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from match_tracks import settings
 from match_tracks.tracks import AWAY, HOME, PLAYERS_PER_TEAM, MatchTracks, goalkeepers_by_period, pad_players, team_slots
@@ -31,7 +32,6 @@ def test_pad_players_fills_up_to_eleven():
 
 
 def test_pad_players_rejects_more_than_eleven():
-    import pytest
     with pytest.raises(ValueError):
         pad_players(np.zeros((PLAYERS_PER_TEAM + 1, 2)), np.nan)
 
