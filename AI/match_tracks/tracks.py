@@ -95,3 +95,33 @@ def goalkeeper_slot(team_xy: np.ndarray, own_goal_x: float) -> int:
     mean_distance = np.where(on_pitch.any(axis=0), np.nansum(np.where(on_pitch, distance, 0), axis=0)
                              / np.maximum(on_pitch.sum(axis=0), 1), np.inf)
     return int(np.argmin(mean_distance))
+
+
+PLAYERS_PER_TEAM = 11
+
+
+def goalkeepers_by_period(tracks: MatchTracks) -> dict[tuple[int, int], int]:
+    keepers = {}
+    for period in np.unique(tracks.periods):
+        in_period = tracks.periods == period
+        for team in (HOME, AWAY):
+            own_goal_x = 0.0 if attacks_positive_x(tracks, team, period) else tracks.pitch_length_m
+            keepers[(team, int(period))] = goalkeeper_slot(tracks.team_xy(team)[in_period], own_goal_x)
+    return keepers
+
+
+def team_slots(team_xy: np.ndarray, reference_index: int) -> tuple[np.ndarray | None, str | None]:
+    on_pitch = ~np.isnan(team_xy[reference_index, :, 0])
+    if not on_pitch.any():
+        return None, "team_not_visible"
+    if np.isnan(team_xy[:, on_pitch, 0]).any():
+        return None, "player_missing"
+    if on_pitch.sum() > PLAYERS_PER_TEAM:
+        return None, "more_than_11_on_pitch"
+    return np.flatnonzero(on_pitch), None
+
+
+def pad_players(values: np.ndarray, fill) -> np.ndarray:
+    padded = np.full((PLAYERS_PER_TEAM, *values.shape[1:]), fill, dtype=float)
+    padded[:len(values)] = values
+    return padded
