@@ -42,6 +42,12 @@ def test_unlisted_per_match_arrays_fail_with_a_clear_message(tmp_path):
         load_split(SPLIT, "train", tmp_path)
 
 
+def test_missing_per_match_key_names_the_file(tmp_path):
+    _write(tmp_path, "a", [1])
+    with pytest.raises(ValueError, match="a.npz has no"):
+        load_split({"train": [("a", None)]}, "train", tmp_path, per_match_keys=("offsets_s",))
+
+
 def test_empty_split_fails_loudly(tmp_path):
     with pytest.raises(ValueError):
         load_split({"test": []}, "test", tmp_path)
@@ -50,6 +56,7 @@ def test_empty_split_fails_loudly(tmp_path):
 @pytest.mark.parametrize("bad_split", [
     {"train": [("a", None)], "val": [("a", (2,))]},
     {"val": [("b", (1, 2))], "test": [("b", (2,))]},
+    {"train": [("a", None), ("a", (1,))]},
 ])
 def test_overlapping_splits_are_rejected(bad_split):
     with pytest.raises(ValueError):

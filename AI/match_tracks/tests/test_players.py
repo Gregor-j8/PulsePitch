@@ -30,6 +30,12 @@ def test_pad_players_fills_up_to_eleven():
     assert np.allclose(padded[:2], [[1.0, 2.0], [3.0, 4.0]]) and np.isnan(padded[2:]).all()
 
 
+def test_pad_players_rejects_more_than_eleven():
+    import pytest
+    with pytest.raises(ValueError):
+        pad_players(np.zeros((PLAYERS_PER_TEAM + 1, 2)), np.nan)
+
+
 def test_goalkeepers_by_period_follow_the_teams_switching_ends():
     frames = 4
     home = np.full((frames, 2, 2), [30.0, 30.0])

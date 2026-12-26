@@ -10,6 +10,9 @@ def _load_match(path: Path, periods: tuple[int, ...] | None,
                 per_match_keys: tuple[str, ...]) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
     with np.load(path, allow_pickle=False) as data:
         values = {key: data[key] for key in data.files if key not in FILE_KEYS}
+    missing = [key for key in per_match_keys if key not in values]
+    if missing:
+        raise ValueError(f"{path.name} has no {missing}")
     per_match = {key: values.pop(key) for key in per_match_keys}
     row_count = len(values["period"])
     not_per_row = [key for key, rows in values.items() if rows.ndim == 0 or len(rows) != row_count]
@@ -43,6 +46,7 @@ def check_no_overlap(split: SplitConfig) -> None:
         for match_id, periods in entries:
             for period in (None,) if periods is None else periods:
                 for other_name, other_period in claimed.get(match_id, []):
-                    if other_name != name and (period is None or other_period is None or period == other_period):
-                        raise ValueError(f"{match_id} period {period} is in both '{other_name}' and '{name}'")
+                    if period is None or other_period is None or period == other_period:
+                        where = f"listed twice in '{name}'" if other_name == name else f"in both '{other_name}' and '{name}'"
+                        raise ValueError(f"{match_id} period {period} is {where}")
                 claimed.setdefault(match_id, []).append((name, period))

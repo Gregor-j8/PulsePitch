@@ -8,6 +8,7 @@ from . import settings
 HOME, AWAY = 0, 1
 NO_POSSESSION = -1
 NO_SLOT = -1
+PLAYERS_PER_TEAM = 11
 
 
 @dataclass
@@ -97,8 +98,6 @@ def goalkeeper_slot(team_xy: np.ndarray, own_goal_x: float) -> int:
     return int(np.argmin(mean_distance))
 
 
-PLAYERS_PER_TEAM = 11
-
 
 def goalkeepers_by_period(tracks: MatchTracks) -> dict[tuple[int, int], int]:
     keepers = {}
@@ -122,6 +121,8 @@ def team_slots(team_xy: np.ndarray, reference_index: int) -> tuple[np.ndarray | 
 
 
 def pad_players(values: np.ndarray, fill) -> np.ndarray:
+    if len(values) > PLAYERS_PER_TEAM:
+        raise ValueError(f"{len(values)} players can't be padded to {PLAYERS_PER_TEAM}")
     padded = np.full((PLAYERS_PER_TEAM, *values.shape[1:]), fill, dtype=float)
     padded[:len(values)] = values
     return padded
