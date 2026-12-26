@@ -65,7 +65,7 @@ public class SavePracticePlanItemDTO
     [MaxLength(120)]
     public string? CustomTitle { get; set; }
     public int? FormationId { get; set; }
-    [MaxLength(10)]
+    [Required, MaxLength(10)]
     public List<PracticePlanGroupDTO> Groups { get; set; } = new();
 }
 
@@ -103,7 +103,8 @@ public class CopyPracticePlanDTO
 
 public class SchedulePracticePlanDTO
 {
-    public DateTime Start { get; set; }
+    [Required]
+    public DateTime? Start { get; set; }
     public DateTime? End { get; set; }
     [MaxLength(120)]
     public string? Title { get; set; }

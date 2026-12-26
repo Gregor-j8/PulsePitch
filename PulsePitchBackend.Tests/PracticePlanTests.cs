@@ -230,6 +230,35 @@ public class PracticePlanTests
     }
 
     [Fact]
+    public async Task Scheduling_without_a_start_time_is_rejected()
+    {
+        var team = await CreateTeamAsync();
+        var plan = await CreatePlanAsync(team.Coach, NewPlan(team.TeamId, DrillBlock(StarterDrillId)));
+
+        var response = await _api.ClientFor(team.Coach).PostAsync(
+            $"/api/practiceplans/{plan.Id}/schedule",
+            new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Block_with_null_groups_is_a_bad_request_not_a_crash()
+    {
+        var team = await CreateTeamAsync();
+        var body = $$"""
+            {"teamId": {{team.TeamId}}, "title": "Null groups", "plannedMinutes": 60,
+             "items": [{"minutes": 10, "customTitle": "Warm-up", "groups": null}]}
+            """;
+
+        var response = await _api.ClientFor(team.Coach).PostAsync(
+            "/api/practiceplans",
+            new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Saving_with_the_version_you_loaded_works_repeatedly()
     {
         var team = await CreateTeamAsync();

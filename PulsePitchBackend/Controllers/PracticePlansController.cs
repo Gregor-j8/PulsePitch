@@ -291,8 +291,9 @@ public class PracticePlansController : ControllerBase
                 || !await _authService.CanManageSchedule(source.TeamId, userId))
                 return Forbid();
 
-            var end = scheduleDTO.End ?? scheduleDTO.Start.AddMinutes(source.PlannedMinutes);
-            if (end <= scheduleDTO.Start)
+            var start = scheduleDTO.Start!.Value;
+            var end = scheduleDTO.End ?? start.AddMinutes(source.PlannedMinutes);
+            if (end <= start)
             {
                 ModelState.AddModelError(nameof(scheduleDTO.End), "End must be after Start");
                 return ValidationProblem(ModelState);
@@ -302,7 +303,7 @@ public class PracticePlansController : ControllerBase
             {
                 Title = string.IsNullOrWhiteSpace(scheduleDTO.Title) ? source.Title : scheduleDTO.Title.Trim(),
                 Description = scheduleDTO.Description ?? source.Focus,
-                Start = scheduleDTO.Start,
+                Start = start,
                 End = end,
                 TeamId = source.TeamId,
                 EventId = PracticeEventTypeId,

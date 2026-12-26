@@ -74,7 +74,7 @@ export const PlanReadOnlyView = ({ plan, plansPath }: PlanReadOnlyViewProps) => 
                   {item.groups.length > 0 && (
                     <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {item.groups.map((group, groupIndex) => (
-                        <div key={groupIndex}className="rounded-lg bg-neutral-50 px-3 py-2 text-sm">
+                        <div key={groupIndex} className="rounded-lg bg-neutral-50 px-3 py-2 text-sm">
                           <p className="font-medium text-neutral-900">{group.name}</p>
                           <p className="text-neutral-600">
                             {group.playerIds.length === 0 ? "No players yet" : group.playerIds.map(roster.nameOf).join(", ")}
