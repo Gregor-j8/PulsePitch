@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using PulsePitch.Data;
+using PulsePitch.Extensions;
 using PulsePitch.Interfaces;
 using PulsePitch.Models;
 
@@ -12,7 +13,6 @@ namespace PulsePitch.Services
     {
         private readonly PulsePitchDbContext _context;
         private readonly UserManager<IdentityUser> _userManager;
-        private const string AcceptedStatus = "accepted";
 
         public TeamAuthorizationService(PulsePitchDbContext context, UserManager<IdentityUser> userManager)
         {
@@ -35,9 +35,8 @@ namespace PulsePitch.Services
             if (userProfile == null) return null;
 
             var playerTeam = await _context.PlayerTeams
-                .FirstOrDefaultAsync(pt => pt.TeamId == teamId
-                    && pt.PlayerId == userProfile.Id
-                    && (pt.Status == null || pt.Status == AcceptedStatus));
+                .WhereActive()
+                .FirstOrDefaultAsync(pt => pt.TeamId == teamId && pt.PlayerId == userProfile.Id);
 
             return playerTeam?.Role;
         }

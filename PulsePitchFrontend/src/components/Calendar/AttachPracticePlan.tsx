@@ -31,18 +31,21 @@ const PlanPicker = ({ teamEventId, teamId, onDone, onCancel }: AttachPracticePla
       .map((plan) => ({ value: String(plan.id), label: `Draft · ${plan.title} (${plan.totalMinutes} min)` })),
   ];
 
-  const create = () =>
-    attachPlan.mutate(
-      { teamEventId, attach: { sourcePlanId: sourceId === BLANK_PLAN ? null : Number(sourceId) } },
-      {
-        onSuccess: (plan) => {
-          toast.success("Practice plan added");
-          onDone();
-          navigate(`/teams/${teamId}/practices/${plan.id}`);
-        },
-        onError: (error) => toast.error(getApiErrorMessage(error, "Couldn't add a practice plan.")),
-      },
-    );
+  // mutateAsync rather than mutate callbacks: the refetched event plan replaces this picker with the plan link,
+  // and React Query skips mutate's per-call callbacks once the calling component has unmounted.
+  const create = async () => {
+    try {
+      const plan = await attachPlan.mutateAsync({
+        teamEventId,
+        attach: { sourcePlanId: sourceId === BLANK_PLAN ? null : Number(sourceId) },
+      });
+      toast.success("Practice plan added");
+      onDone();
+      navigate(`/teams/${teamId}/practices/${plan.id}`);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Couldn't add a practice plan."));
+    }
+  };
 
   return (
     <div className="space-y-3 rounded-lg border border-neutral-200 px-4 py-3">

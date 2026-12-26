@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using PulsePitch.Data;
 using PulsePitch.DTO;
+using PulsePitch.Extensions;
 using PulsePitch.Interfaces;
 using PulsePitch.Models;
 
@@ -9,7 +10,6 @@ namespace PulsePitch.Repository
 {
     public class PracticePlanRepository : IPracticePlanRepository
     {
-        private const string AcceptedStatus = "accepted";
         private const string OnePlanPerEventIndex = "IX_PracticePlans_TeamEventId";
         private const int MaxPlannedMinutes = 600;
         private const int MaxTitleLength = 120;
@@ -181,9 +181,8 @@ namespace PulsePitch.Repository
 
         private async Task<List<int>> ActiveMemberIds(int teamId, List<int> candidateIds) =>
             await _context.PlayerTeams.AsNoTracking()
-                .Where(pt => pt.TeamId == teamId
-                    && candidateIds.Contains(pt.PlayerId)
-                    && (pt.Status == null || pt.Status == AcceptedStatus))
+                .WhereActive()
+                .Where(pt => pt.TeamId == teamId && candidateIds.Contains(pt.PlayerId))
                 .Select(pt => pt.PlayerId)
                 .Distinct()
                 .ToListAsync();

@@ -12,6 +12,7 @@ export interface RosterPlayer {
 export interface PlanRoster {
   players: RosterPlayer[];
   isLoaded: boolean;
+  isActiveMember: (playerId: number) => boolean;
   nameOf: (playerId: number) => string;
 }
 
@@ -29,6 +30,7 @@ export const usePlanRoster = (teamId: number): PlanRoster => {
     return {
       players,
       isLoaded: isSuccess,
+      isActiveMember: (playerId: number) => names.has(playerId),
       nameOf: (playerId: number) => names.get(playerId) ?? "Former player",
     };
   }, [memberships, isSuccess]);

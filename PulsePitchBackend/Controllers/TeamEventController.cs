@@ -15,8 +15,6 @@ namespace PulsePitch.Controllers;
 [Authorize]
 public class EventController : ControllerBase
 {
-    private const string AcceptedStatus = "accepted";
-
     private readonly PulsePitchDbContext _context;
     private readonly ITeamEventRepository _eventRepo;
     private readonly IPlayerTeamRepository _PlayerTeamRepo;
@@ -44,10 +42,7 @@ public class EventController : ControllerBase
             if (identityUserId == null)
                 return Unauthorized();
 
-            var callerProfileId = await _context.UserProfiles
-                .Where(up => up.IdentityUserId == identityUserId)
-                .Select(up => (int?)up.Id)
-                .FirstOrDefaultAsync();
+            var callerProfileId = await _authService.GetUserProfileId(identityUserId);
             if (callerProfileId != userId && !await _authService.IsAdmin(identityUserId))
                 return Forbid();
 
@@ -55,9 +50,7 @@ public class EventController : ControllerBase
             var playerTeams = await _PlayerTeamRepo.GetAllPlayerTeams();
             var teamEventDtos = _mapper.Map<List<TeamEventDTO>>(events);
 
-            var teams = playerTeams
-                .Where(pt => pt.PlayerId == userId && (pt.Status == null || pt.Status == AcceptedStatus))
-                .ToList();
+            var teams = playerTeams.Where(pt => pt.PlayerId == userId && pt.IsActive()).ToList();
             var currentTeamEvents = teamEventDtos.Where(te => teams.Any(t => te.TeamId == t.TeamId)).ToList();
 
             return Ok(currentTeamEvents);

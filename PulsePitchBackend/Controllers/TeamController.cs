@@ -44,7 +44,8 @@ public class TeamController : ControllerBase
         var profileId = await _authService.GetUserProfileId(identityUserId);
         var managedTeamIds = await _context.PlayerTeams
             .AsNoTracking()
-            .Where(pt => pt.PlayerId == profileId && pt.Role == "Manager" && (pt.Status == null || pt.Status == "accepted"))
+            .WhereActive()
+            .Where(pt => pt.PlayerId == profileId && pt.Role == "Manager")
             .Select(pt => pt.TeamId)
             .ToListAsync();
         return managedTeamIds.ToHashSet();

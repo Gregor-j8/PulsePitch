@@ -9,7 +9,12 @@ export const useDrills = (filters: DrillFilters): UseQueryResult<DrillDTO[], Err
   });
 };
 
-export const useDrillCategories = (): UseQueryResult<string[], Error> => {
+export const useFetchLatestDrills = (filters: DrillFilters): (() => Promise<DrillDTO[]>) => {
+  const queryClient = useQueryClient();
+  return () => queryClient.fetchQuery({ queryKey: ['drills', filters], queryFn: () => fetchDrills(filters), staleTime: 0 });
+};
+
+export const useDrillCategories =(): UseQueryResult<string[], Error> => {
   return useQuery({
     queryKey: ['drills', 'categories'],
     queryFn: fetchDrillCategories,

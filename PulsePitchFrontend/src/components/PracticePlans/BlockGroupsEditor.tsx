@@ -24,11 +24,11 @@ const shuffled = <T,>(items: T[]): T[] => {
 };
 
 export const BlockGroupsEditor = ({ groups, roster, blockLabel, onChange }: BlockGroupsEditorProps) => {
-  const rosterIds = new Set(roster.players.map((player) => player.id));
   const groupIndexOf = (playerId: number) => groups.findIndex((group) => group.playerIds.includes(playerId));
 
+  const newGroup = (index: number): PracticePlanGroupDTO => ({ name: SUGGESTED_NAMES[index] ?? `Group ${index + 1}`, playerIds: [] });
   const addGroup = () =>
-    onChange([...groups, { name: SUGGESTED_NAMES[groups.length] ?? `Group ${groups.length + 1}`, playerIds: [] }]);
+    onChange(groups.length === 0 ? [newGroup(0), newGroup(1)] : [...groups, newGroup(groups.length)]);
   const renameGroup = (index: number, name: string) =>
     onChange(groups.map((group, i) => (i === index ? { ...group, name } : group)));
   const removeGroup = (index: number) => onChange(groups.filter((_, i) => i !== index));
@@ -40,7 +40,7 @@ export const BlockGroupsEditor = ({ groups, roster, blockLabel, onChange }: Bloc
       }),
     );
   const removeFormerPlayers = (index: number) =>
-    onChange(groups.map((group, i) => (i === index ? { ...group, playerIds: group.playerIds.filter((id) => rosterIds.has(id)) } : group)));
+    onChange(groups.map((group, i) => (i === index ? { ...group, playerIds: group.playerIds.filter(roster.isActiveMember) } : group)));
   const splitEvenly = () => {
     const order = shuffled(roster.players);
     onChange(
@@ -55,10 +55,10 @@ export const BlockGroupsEditor = ({ groups, roster, blockLabel, onChange }: Bloc
     <fieldset className="space-y-3">
       <legend className="text-sm font-medium text-neutral-700">Player groups</legend>
 
-      {groups.length === 0 && <p className="text-xs text-neutral-500">No groups. Add one to split the squad, e.g. bibs and non-bibs.</p>}
+      {groups.length === 0 && <p className="text-xs text-neutral-500">No groups. Split the squad into bibs and non-bibs, then add more groups if you need them.</p>}
 
       {groups.map((group, index) => {
-        const formerPlayerCount = roster.isLoaded ? group.playerIds.filter((id) => !rosterIds.has(id)).length : 0;
+        const formerPlayerCount = roster.isLoaded ? group.playerIds.filter((id) => !roster.isActiveMember(id)).length : 0;
         return (
           <div key={index} className="flex flex-wrap items-center gap-2">
             <div className="w-40">
@@ -93,7 +93,7 @@ export const BlockGroupsEditor = ({ groups, roster, blockLabel, onChange }: Bloc
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={addGroup} disabled={groups.length >= MAX_GROUPS_PER_BLOCK}>
           <Plus className="mr-1 h-4 w-4" />
-          Add group
+          {groups.length === 0 ? "Split into groups" : "Add group"}
         </Button>
         {groups.length >= 2 && roster.players.length > 0 && (
           <Button type="button" variant="ghost" size="sm" onClick={splitEvenly}>

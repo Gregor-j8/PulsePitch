@@ -31,6 +31,7 @@ import {
   useSchedulePracticePlan,
   useUpdatePracticePlan,
 } from "../../hooks/usePracticePlans";
+import { useFetchLatestDrills } from "../../hooks/useDrills";
 import { useGetFormationsByTeamId } from "../../hooks/useFormation";
 import { useWarnBeforeLeaving } from "../../hooks/useWarnBeforeLeaving";
 import { getApiErrorMessage } from "../../utils/apiError";
@@ -51,6 +52,8 @@ import {
   emptyDraft,
   toSaveDTO,
   validateDraft,
+  withDeletedDrillsAsCustomBlocks,
+  withoutFormerMembers,
 } from "./planDraft";
 import { formatPlanStatus } from "./planStatus";
 
@@ -124,6 +127,7 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
   const { refetch: refetchPlan } = usePracticePlan(plan?.id);
   const { data: teamFormations } = useGetFormationsByTeamId(teamId);
   const roster = usePlanRoster(teamId);
+  const fetchLatestDrills = useFetchLatestDrills({ teamId });
   const formations = useMemo<FormationOption[]>(
     () => (teamFormations ?? []).map((formation) => ({ id: formation.id, name: formation.name })),
     [teamFormations],
@@ -207,16 +211,23 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
 
   const showError = (error: unknown, fallback: string) => toast.error(getApiErrorMessage(error, fallback));
 
-  const saveDraft = async ({ overwrite = false } = {}): Promise<PracticePlanDTO | null> => {
+  const saveDraft = async ({ overwrite = false, asTemplate = isTemplate } = {}): Promise<PracticePlanDTO | null> => {
     if (problems.length > 0) {
       toast.error(problems[0]);
       return null;
     }
-    const body = toSaveDTO(draft);
+    const { draft: cleanedDraft, removedCount } = roster.isLoaded
+      ? withoutFormerMembers(draft, roster.isActiveMember)
+      : { draft, removedCount: 0 };
+    const body = toSaveDTO(cleanedDraft);
     try {
       const saved = plan
         ? await updatePlan.mutateAsync({ id: plan.id, plan: { ...body, expectedUpdatedAt: overwrite ? null : baseUpdatedAt } })
-        : await createPlan.mutateAsync({ ...body, teamId, isTemplate });
+        : await createPlan.mutateAsync({ ...body, teamId, isTemplate: asTemplate });
+      if (removedCount > 0) {
+        setDraft((current) => withoutFormerMembers(current, roster.isActiveMember).draft);
+        toast.info(`Took ${removedCount} ${removedCount === 1 ? "player who has" : "players who have"} left the team out of this plan's groups.`);
+      }
       setSavedSnapshot(JSON.stringify(body));
       setBaseUpdatedAt(saved.updatedAt);
       setHasConflict(false);
@@ -226,8 +237,25 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
         setHasConflict(true);
         return null;
       }
+      if (isAxiosError(error) && error.response?.status === 400 && (await convertDeletedDrills())) return null;
       showError(error, "Couldn't save the plan.");
       return null;
+    }
+  };
+
+  // The drill list is cached, so a drill deleted in another tab or by another coach only shows up as a 400 on save.
+  const convertDeletedDrills = async () => {
+    try {
+      const existingDrillIds = new Set((await fetchLatestDrills()).map((drill) => drill.id));
+      const { draft: converted, convertedCount } = withDeletedDrillsAsCustomBlocks(draft, existingDrillIds);
+      if (convertedCount === 0) return false;
+      setDraft(converted);
+      toast.warning(
+        `${convertedCount === 1 ? "A drill in this plan was" : `${convertedCount} drills in this plan were`} deleted, so ${convertedCount === 1 ? "it's a custom block" : "they're custom blocks"} now. Save again to keep the plan.`,
+      );
+      return true;
+    } catch {
+      return false;
     }
   };
 
@@ -257,6 +285,13 @@ const PlanEditor = ({ teamId, plansPath, plan, startAsTemplate }: PlanEditorProp
   };
 
   const handleCopy = async (asTemplate: boolean) => {
+    if (isNew && asTemplate) {
+      const template = await saveDraft({ asTemplate: true });
+      if (!template) return;
+      toast.success("Saved as a template");
+      navigate(`${plansPath}/${template.id}`, { replace: true });
+      return;
+    }
     const saved = isDirty ? await saveDraft() : plan;
     if (!saved) return;
     try {

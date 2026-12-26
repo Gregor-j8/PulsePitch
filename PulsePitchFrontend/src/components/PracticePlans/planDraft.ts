@@ -99,7 +99,30 @@ export const toSaveDTO = (draft: PlanDraft): SavePracticePlanDTO => ({
   })),
 });
 
-const isWholeNumberInRange = (value: number, max: number) => Number.isInteger(value) && value >= 1 && value <= max;
+export const withoutFormerMembers = (draft: PlanDraft, isActiveMember: (playerId: number) => boolean) => {
+  let removedCount = 0;
+  const blocks = draft.blocks.map((block) => ({
+    ...block,
+    groups: block.groups.map((group) => {
+      const playerIds = group.playerIds.filter(isActiveMember);
+      removedCount += group.playerIds.length - playerIds.length;
+      return playerIds.length === group.playerIds.length ? group : { ...group, playerIds };
+    }),
+  }));
+  return { draft: removedCount === 0 ? draft : { ...draft, blocks }, removedCount };
+};
+
+export const withDeletedDrillsAsCustomBlocks = (draft: PlanDraft, existingDrillIds: Set<number>) => {
+  let convertedCount = 0;
+  const blocks = draft.blocks.map((block) => {
+    if (!block.drill || existingDrillIds.has(block.drill.id)) return block;
+    convertedCount += 1;
+    return { ...block, drill: null, customTitle: block.drill.title };
+  });
+  return { draft: convertedCount === 0 ? draft : { ...draft, blocks }, convertedCount };
+};
+
+const isWholeNumberInRange =(value: number, max: number) => Number.isInteger(value) && value >= 1 && value <= max;
 
 export const validateDraft = (draft: PlanDraft): string[] => {
   const problems: string[] = [];
