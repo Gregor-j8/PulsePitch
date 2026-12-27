@@ -6,4 +6,5 @@ public class KeyframeDTO
     public double X { get; set; }
     public double Y { get; set; }
     public string? Action { get; set; }
+    public int? Step { get; set; }
 }

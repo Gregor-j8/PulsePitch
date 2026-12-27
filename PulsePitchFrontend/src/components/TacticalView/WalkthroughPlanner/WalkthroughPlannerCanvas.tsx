@@ -3,18 +3,24 @@ import { useImmer } from 'use-immer';
 import { Draft } from 'immer';
 import { Field } from '../Field';
 import { toast } from 'react-toastify';
-import { Eye, EyeOff, Save } from 'lucide-react';
+import { Eye, EyeOff, ListOrdered, Save, Sparkles, Users } from 'lucide-react';
 import { Button } from '../../ui/Button';
-import { TimelineDrawer } from './TimelineDrawer';
 import { PathOverlay } from './PathOverlay';
-import { EntitySelectorSidebar } from './EntitySelectorSidebar';
+import { PlayersTab } from './PlayersTab';
+import { StepSelector } from './StepSelector';
+import { WalkthroughControls } from './WalkthroughControls';
+import { WalkthroughTimeline } from './WalkthroughTimeline';
 import { AnimatedPlayer } from './AnimatedPlayer';
 import { AnimatedBall } from './AnimatedBall';
-import { ControlsDrawer } from './ControlsDrawer';
+import { AiPlayPanel } from './AiPlayPanel';
+import { WalkthroughPicker } from './WalkthroughPicker';
+import { ConfirmDialog, TabItem, Tabs } from '../../ui';
 import { PlayersInFormationDTO, WalkthroughPlannerDTO, PlaybackSpeed, WalkthroughTimeline as WalkthroughTimelineType } from '../../../types';
 import { getInterpolatedPositionForStep, getStepAndLocalTime, generateEmptyTimeline } from '../../../utils/walkthroughHelpers';
-import { useGetWalkthroughsByFormationId, useCreateWalkthrough, useUpdateWalkthrough } from '../../../hooks/useWalkthroughPlanner';
+import { useGetWalkthroughsByFormationId, useCreateWalkthrough, useUpdateWalkthrough, useDeleteWalkthrough } from '../../../hooks/useWalkthroughPlanner';
 import { timelineFromSaved, timelineToSave } from '../../../utils/walkthroughSerialization';
+import { scriptToTimeline } from '../../../utils/aiWalkthrough';
+import { GeneratePlayResponse } from '../../../managers/PlayGeneratorManager';
 
 interface WalkthroughPlannerCanvasProps {
   formationId: number;
@@ -24,12 +30,17 @@ interface WalkthroughPlannerCanvasProps {
 const REFERENCE_WIDTH = 1000;
 const REFERENCE_HEIGHT = 700;
 
+type PendingAction = { kind: 'switch'; id: number } | { kind: 'new' } | { kind: 'delete' };
+type SidePanelTab = 'ai' | 'players' | 'steps';
+
 export const WalkthroughPlannerCanvas = ({
   formationId,
   players,
 }: WalkthroughPlannerCanvasProps) => {
   const [selectedWalkthroughId, setSelectedWalkthroughId] = useState<number | null>(null);
-  const [walkthroughName, setWalkthroughName] = useState<string | null>(null);
+  const [walkthroughName, setWalkthroughName] = useState('');
+  const [isDirty, setIsDirty] = useState(false);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const loadedSavedRef = useRef(false);
   const [timeline, setTimeline] = useImmer<WalkthroughTimelineType>(() => generateEmptyTimeline(players.map(p => p.id)));
@@ -48,6 +59,9 @@ export const WalkthroughPlannerCanvas = ({
   const [activeStep, setActiveStep] = useState(1);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const pitchAreaRef = useRef<HTMLDivElement | null>(null);
+  const [sidePanelTab, setSidePanelTab] = useState<SidePanelTab>('ai');
+  const [isAiBusy, setIsAiBusy] = useState(false);
   const animationFrameRef = useRef<number | null>(null);
   const lastTimestampRef = useRef<number>(0);
 
@@ -66,23 +80,60 @@ export const WalkthroughPlannerCanvas = ({
   const updateWalkthrough = useUpdateWalkthrough();
   const isSaving = createWalkthrough.isPending || updateWalkthrough.isPending;
 
+  const deleteWalkthrough = useDeleteWalkthrough();
+
+  const loadWalkthrough = useCallback((saved: WalkthroughPlannerDTO | null) => {
+    const loaded = saved ? timelineFromSaved(saved, players.map(p => p.id)) : generateEmptyTimeline(players.map(p => p.id));
+    setTimeline(() => loaded);
+    setHistory([JSON.parse(JSON.stringify(loaded)) as WalkthroughTimelineType]);
+    setHistoryIndex(0);
+    pendingHistorySave.current = false;
+    setSelectedWalkthroughId(saved?.id ?? null);
+    setWalkthroughName(saved?.name ?? '');
+    setLastSavedAt(saved ? new Date(saved.updatedAt) : null);
+    setIsDirty(false);
+    setActiveStep(1);
+    setPlaybackState(draft => {
+      draft.currentTime = 0;
+      draft.isPlaying = false;
+    });
+  }, [players, setTimeline, setPlaybackState]);
+
   useEffect(() => {
     if (!savedWalkthroughs || loadedSavedRef.current) return;
     loadedSavedRef.current = true;
     const [latest] = savedWalkthroughs;
-    if (!latest) return;
-    const loaded = timelineFromSaved(latest, players.map(p => p.id));
-    setTimeline(() => loaded);
-    setHistory([JSON.parse(JSON.stringify(loaded)) as WalkthroughTimelineType]);
-    setHistoryIndex(0);
-    setSelectedWalkthroughId(latest.id);
-    setWalkthroughName(latest.name);
-    setLastSavedAt(new Date(latest.updatedAt));
-  }, [savedWalkthroughs, players, setTimeline]);
+    if (latest) loadWalkthrough(latest);
+  }, [savedWalkthroughs, loadWalkthrough]);
+
+  const runAction = useCallback(async (action: PendingAction) => {
+    if (action.kind === 'switch') {
+      loadWalkthrough(savedWalkthroughs?.find(w => w.id === action.id) ?? null);
+    } else if (action.kind === 'new') {
+      loadWalkthrough(null);
+    } else if (selectedWalkthroughId !== null) {
+      try {
+        await deleteWalkthrough.mutateAsync(selectedWalkthroughId);
+        loadWalkthrough(savedWalkthroughs?.find(w => w.id !== selectedWalkthroughId) ?? null);
+        toast.success('Walkthrough deleted.');
+      } catch {
+        toast.error("Couldn't delete the walkthrough. Please try again.");
+      }
+    }
+  }, [loadWalkthrough, savedWalkthroughs, selectedWalkthroughId, deleteWalkthrough]);
+
+  const requestAction = useCallback((action: PendingAction) => {
+    if (action.kind === 'delete' || isDirty) {
+      setPendingAction(action);
+    } else {
+      void runAction(action);
+    }
+  }, [isDirty, runAction]);
 
   const mutateTimeline = useCallback((updater: (draft: Draft<WalkthroughTimelineType>) => void) => {
     setTimeline(updater);
     pendingHistorySave.current = true;
+    setIsDirty(true);
   }, [setTimeline]);
 
   useEffect(() => {
@@ -105,6 +156,7 @@ export const WalkthroughPlannerCanvas = ({
     setHistoryIndex(newIndex);
     const snapshot = JSON.parse(JSON.stringify(history[newIndex])) as WalkthroughTimelineType;
     setTimeline(() => snapshot);
+    setIsDirty(true);
   }, [historyIndex, history, setTimeline]);
 
   const handleRedo = useCallback(() => {
@@ -113,6 +165,7 @@ export const WalkthroughPlannerCanvas = ({
     setHistoryIndex(newIndex);
     const snapshot = JSON.parse(JSON.stringify(history[newIndex])) as WalkthroughTimelineType;
     setTimeline(() => snapshot);
+    setIsDirty(true);
   }, [historyIndex, history, setTimeline]);
 
   const canUndo = historyIndex > 0;
@@ -172,7 +225,7 @@ export const WalkthroughPlannerCanvas = ({
   }, [setPlaybackState]);
 
   const handleSaveWalkthrough = useCallback(async () => {
-    const name = walkthroughName ?? `Walkthrough ${new Date().toLocaleDateString()}`;
+    const name = walkthroughName.trim() || `Walkthrough ${new Date().toLocaleDateString()}`;
     const walkthroughData: Partial<WalkthroughPlannerDTO> = {
       formationId,
       name,
@@ -190,6 +243,7 @@ export const WalkthroughPlannerCanvas = ({
       }
       setWalkthroughName(name);
       setLastSavedAt(new Date());
+      setIsDirty(false);
       toast.success('Walkthrough saved.');
     } catch {
       toast.error("Couldn't save the walkthrough. Please try again.");
@@ -274,6 +328,7 @@ export const WalkthroughPlannerCanvas = ({
 
   const handleKeyframeDragEnd = useCallback(() => {
     pendingHistorySave.current = true;
+    setIsDirty(true);
     setTimeline(draft => draft);
   }, [setTimeline]);
 
@@ -290,6 +345,21 @@ export const WalkthroughPlannerCanvas = ({
       draft.ball.keyframes = [];
     });
   }, [mutateTimeline]);
+
+  const handleAiPlay = useCallback((result: GeneratePlayResponse) => {
+    const generated = scriptToTimeline(result.script, players);
+    setTimeline(() => generated);
+    pendingHistorySave.current = true;
+    setSelectedWalkthroughId(null);
+    setWalkthroughName(result.script.name);
+    setLastSavedAt(null);
+    setIsDirty(true);
+    setActiveStep(1);
+    setPlaybackState(draft => {
+      draft.currentTime = 0;
+      draft.isPlaying = false;
+    });
+  }, [players, setTimeline, setPlaybackState]);
 
   const handleSelectEntityType = useCallback((type: 'player' | 'ball') => {
     setSelectedEntityType(type);
@@ -309,16 +379,24 @@ export const WalkthroughPlannerCanvas = ({
   }, [mutateTimeline, timeline.steps.length]);
 
   useEffect(() => {
-    const handleResize = () => {
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        setContainerSize({ width: rect.width, height: rect.height });
-      }
+    const area = pitchAreaRef.current;
+    if (!area) return;
+    const fitPitch = () => {
+      const width = Math.min(area.clientWidth, area.clientHeight * (REFERENCE_WIDTH / REFERENCE_HEIGHT));
+      setContainerSize({ width, height: width * (REFERENCE_HEIGHT / REFERENCE_WIDTH) });
     };
+    fitPitch();
+    const observer = new ResizeObserver(fitPitch);
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, []);
 
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+  const handleSelectPlayer = useCallback((id: number | null) => {
+    setSelectedPlayerId(id);
+    if (id !== null) {
+      setSelectedEntityType('player');
+      setIsEditMode(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -447,139 +525,199 @@ export const WalkthroughPlannerCanvas = ({
   const playerSize = containerSize.width > 768 ? 50 : 35;
   const ballSize = containerSize.width > 768 ? 30 : 20;
 
+  const sidePanelTabs: TabItem<SidePanelTab>[] = [
+    { key: 'ai', label: isAiBusy ? 'AI (working…)' : 'AI play', icon: Sparkles },
+    { key: 'players', label: 'Players', icon: Users },
+    { key: 'steps', label: 'Steps', icon: ListOrdered },
+  ];
+
+  const statusText = isLoadingSaved
+    ? 'Loading…'
+    : isDirty
+      ? 'Unsaved changes'
+      : lastSavedAt
+        ? `Saved ${lastSavedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+        : '';
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {failedToLoadSaved ? (
-          <p className="flex items-center gap-2 text-sm text-danger-600" role="alert">
-            Couldn't load the saved walkthrough, so editing is paused to avoid overwriting it.
-            <button type="button" onClick={() => void retryLoadSaved()} className="font-medium underline">
-              Retry
-            </button>
-          </p>
-        ) : (
-        <p className="text-sm text-neutral-500">
-          {isLoadingSaved
-            ? 'Loading saved walkthrough...'
-            : lastSavedAt
-              ? `${walkthroughName ?? 'Walkthrough'} · last saved ${lastSavedAt.toLocaleString()}`
-              : 'Pick a player, turn on edit mode and click the pitch to plot their run. Space plays it back.'}
-        </p>
-        )}
-        <div className="flex gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setShowPaths(!showPaths)}>
-            {showPaths ? <EyeOff className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
-            {showPaths ? 'Hide paths' : 'Show paths'}
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <WalkthroughPicker
+          walkthroughs={savedWalkthroughs ?? []}
+          selectedId={selectedWalkthroughId}
+          name={walkthroughName}
+          disabled={isSavedStateUnknown || isSaving || deleteWalkthrough.isPending}
+          onSelect={(id) => requestAction({ kind: 'switch', id })}
+          onNameChange={(name) => {
+            setWalkthroughName(name);
+            setIsDirty(true);
+          }}
+          onNew={() => requestAction({ kind: 'new' })}
+          onDelete={() => requestAction({ kind: 'delete' })}
+        />
+        <div className="flex items-center gap-2">
+          {failedToLoadSaved ? (
+            <p className="flex items-center gap-2 text-sm text-danger-600" role="alert">
+              Couldn't load saved walkthroughs.
+              <button type="button" onClick={() => void retryLoadSaved()} className="font-medium underline">
+                Retry
+              </button>
+            </p>
+          ) : (
+            statusText && (
+              <span className={`text-xs ${isDirty ? 'text-accent-700' : 'text-neutral-500'}`}>{statusText}</span>
+            )
+          )}
+          <Button variant="ghost" size="sm" onClick={() => setShowPaths(!showPaths)} title="Show or hide paths (P)">
+            {showPaths ? <EyeOff className="mr-1.5 h-4 w-4" /> : <Eye className="mr-1.5 h-4 w-4" />}
+            Paths
           </Button>
           <Button size="sm" onClick={handleSaveWalkthrough} loading={isSaving} disabled={isSavedStateUnknown}>
-            <Save className="mr-2 h-4 w-4" />
+            <Save className="mr-1.5 h-4 w-4" />
             Save
           </Button>
         </div>
       </div>
 
-      <div className="flex justify-center gap-2">
-        <EntitySelectorSidebar
-          players={players}
-          selectedPlayerId={selectedPlayerId}
-          onSelectPlayer={(id) => {
-            setSelectedPlayerId(id);
-            if (id !== null) setSelectedEntityType('player');
-          }}
-          selectedEntityType={selectedEntityType}
-          onSelectEntityType={handleSelectEntityType}
-          onEnableEditMode={() => setIsEditMode(true)}
-        />
+      <div className="flex min-h-0 flex-1 gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div ref={pitchAreaRef} className="flex min-h-0 flex-1 items-center justify-center">
+            <div
+              ref={containerRef}
+              onClick={handleFieldClick}
+              className={`relative overflow-hidden rounded-lg bg-[#4fa52a] shadow-sm ${isEditMode ? 'cursor-crosshair' : ''}`}
+              style={{ width: containerSize.width, height: containerSize.height }}
+            >
+              <Field isMobile={containerSize.width < 768} />
 
-        <div
-          ref={containerRef}
-          onClick={handleFieldClick}
-          className={`relative bg-[#4fa52a] rounded-lg overflow-hidden shadow-sm flex-1 ${isEditMode ? 'cursor-crosshair' : ''}`}
-          style={{
-            maxWidth: '1200px',
-            aspectRatio: `${REFERENCE_WIDTH} / ${REFERENCE_HEIGHT}`,
-          }}
-        >
-          <Field isMobile={containerSize.width < 768} />
+              {showPaths && (
+                <PathOverlay
+                  timeline={timeline}
+                  width={containerSize.width}
+                  height={containerSize.height}
+                  referenceWidth={REFERENCE_WIDTH}
+                  referenceHeight={REFERENCE_HEIGHT}
+                  showPaths={showPaths}
+                  onKeyframeDrag={handleKeyframeDrag}
+                  onKeyframeDragEnd={handleKeyframeDragEnd}
+                />
+              )}
 
-          {showPaths && (
-          <PathOverlay
-            timeline={timeline}
-            width={containerSize.width}
-            height={containerSize.height}
-            referenceWidth={REFERENCE_WIDTH}
-            referenceHeight={REFERENCE_HEIGHT}
-            showPaths={showPaths}
-            onKeyframeDrag={handleKeyframeDrag}
-            onKeyframeDragEnd={handleKeyframeDragEnd}
+              {players.map(player => (
+                <AnimatedPlayer
+                  key={player.id}
+                  player={player}
+                  position={getPlayerPosition(player.id)}
+                  referenceWidth={REFERENCE_WIDTH}
+                  referenceHeight={REFERENCE_HEIGHT}
+                  containerWidth={containerSize.width}
+                  containerHeight={containerSize.height}
+                  playerSize={playerSize}
+                  isPlaying={playbackState.isPlaying}
+                />
+              ))}
+
+              <AnimatedBall
+                position={getBallPosition()}
+                referenceWidth={REFERENCE_WIDTH}
+                referenceHeight={REFERENCE_HEIGHT}
+                containerWidth={containerSize.width}
+                containerHeight={containerSize.height}
+                ballSize={ballSize}
+                isPlaying={playbackState.isPlaying}
+              />
+
+              {isEditMode && (
+                <span className="pointer-events-none absolute left-3 top-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white">
+                  Editing step {activeStep}
+                  {selectedEntityType === 'ball'
+                    ? ': click to move the ball'
+                    : selectedPlayerId
+                      ? `: click to move ${players.find(p => p.id === selectedPlayerId)?.name || 'the player'}`
+                      : ': pick a player in the Players tab'}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <WalkthroughControls
+            isPlaying={playbackState.isPlaying}
+            currentTime={playbackState.currentTime}
+            duration={timeline.duration}
+            speed={playbackState.speed}
+            loop={playbackState.loop}
+            onTogglePlay={handleTogglePlay}
+            onRestart={handleRestart}
+            onPrevFrame={handlePrevFrame}
+            onNextFrame={handleNextFrame}
+            onGoToEnd={handleGoToEnd}
+            onSeek={handleSeek}
+            onSetSpeed={handleSetSpeed}
+            onToggleLoop={handleToggleLoop}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
           />
-        )}
-
-        {players.map(player => {
-          const position = getPlayerPosition(player.id);
-          return (
-            <AnimatedPlayer
-              key={player.id}
-              player={player}
-              position={position}
-              referenceWidth={REFERENCE_WIDTH}
-              referenceHeight={REFERENCE_HEIGHT}
-              containerWidth={containerSize.width}
-              containerHeight={containerSize.height}
-              playerSize={playerSize}
-              isPlaying={playbackState.isPlaying}
-            />
-          );
-        })}
-
-        <AnimatedBall
-          position={getBallPosition()}
-          referenceWidth={REFERENCE_WIDTH}
-          referenceHeight={REFERENCE_HEIGHT}
-          containerWidth={containerSize.width}
-          containerHeight={containerSize.height}
-          ballSize={ballSize}
-          isPlaying={playbackState.isPlaying}
-        />
-
-        <ControlsDrawer
-          players={players}
-          selectedPlayerId={selectedPlayerId}
-          onClearPath={handleClearPath}
-          isEditMode={isEditMode}
-          onToggleEditMode={() => setIsEditMode(!isEditMode)}
-          selectedEntityType={selectedEntityType}
-          onClearBallPath={handleClearBallPath}
-          steps={timeline.steps}
-          activeStep={activeStep}
-          onStepChange={setActiveStep}
-          onAddStep={handleAddStep}
-          isPlaying={playbackState.isPlaying}
-          currentTime={playbackState.currentTime}
-          duration={timeline.duration}
-          speed={playbackState.speed}
-          loop={playbackState.loop}
-          onTogglePlay={handleTogglePlay}
-          onRestart={handleRestart}
-          onPrevFrame={handlePrevFrame}
-          onNextFrame={handleNextFrame}
-          onGoToEnd={handleGoToEnd}
-          onSetSpeed={handleSetSpeed}
-          onToggleLoop={handleToggleLoop}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-        />
         </div>
 
-        <TimelineDrawer
-          players={players}
-          timeline={timeline}
-          currentTime={playbackState.currentTime}
-          onSeek={handleSeek}
-        />
+        <aside className="flex w-80 shrink-0 flex-col rounded-xl border border-neutral-200 bg-surface xl:w-96">
+          <div className="border-b border-neutral-200 px-4">
+            <Tabs items={sidePanelTabs} activeKey={sidePanelTab} onChange={setSidePanelTab} ariaLabel="Walkthrough tools" />
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div className={sidePanelTab === 'ai' ? '' : 'hidden'}>
+              {!isSavedStateUnknown && (
+                <AiPlayPanel players={players} onPlayGenerated={handleAiPlay} onBusyChange={setIsAiBusy} />
+              )}
+            </div>
+            {sidePanelTab === 'players' && (
+              <PlayersTab
+                players={players}
+                selectedPlayerId={selectedPlayerId}
+                selectedEntityType={selectedEntityType}
+                isEditMode={isEditMode}
+                onToggleEditMode={() => setIsEditMode(!isEditMode)}
+                onSelectPlayer={handleSelectPlayer}
+                onSelectBall={() => {
+                  handleSelectEntityType('ball');
+                  setIsEditMode(true);
+                }}
+                onClearPath={handleClearPath}
+                onClearBallPath={handleClearBallPath}
+              />
+            )}
+            {sidePanelTab === 'steps' && (
+              <div className="space-y-4">
+                <StepSelector steps={timeline.steps} activeStep={activeStep} onStepChange={setActiveStep} onAddStep={handleAddStep} />
+                <WalkthroughTimeline
+                  players={players}
+                  timeline={timeline}
+                  currentTime={playbackState.currentTime}
+                  onSeek={handleSeek}
+                  embedded
+                />
+              </div>
+            )}
+          </div>
+        </aside>
       </div>
+
+      <ConfirmDialog
+        isOpen={pendingAction !== null}
+        onClose={() => setPendingAction(null)}
+        onConfirm={() => {
+          const action = pendingAction;
+          setPendingAction(null);
+          if (action) void runAction(action);
+        }}
+        title={pendingAction?.kind === 'delete' ? 'Delete this walkthrough?' : 'Discard unsaved changes?'}
+        message={pendingAction?.kind === 'delete'
+          ? `"${walkthroughName || 'This walkthrough'}" will be removed for everyone on the team.`
+          : 'Your changes to this walkthrough have not been saved and will be lost.'}
+        confirmText={pendingAction?.kind === 'delete' ? 'Delete' : 'Discard'}
+        isLoading={deleteWalkthrough.isPending}
+      />
     </div>
   );
 };

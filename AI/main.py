@@ -9,6 +9,7 @@ import numpy as np
 # trackers loads torch; it must import before team_assigner (scikit-learn) or torch's DLLs fail to load on Windows
 from trackers.tracker import TrackerRealtime
 from team_assigner import TeamAssigner
+from play_generator import router as play_generator_router
 
 app = FastAPI()
 app.add_middleware(
@@ -18,6 +19,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(play_generator_router)
 
 video_bytes_buffer = None
 

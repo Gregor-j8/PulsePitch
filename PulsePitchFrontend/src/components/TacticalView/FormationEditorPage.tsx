@@ -38,7 +38,7 @@ export const FormationEditorPage = () => {
   if (formation.teamId !== teamId) return <Navigate to={tactics} replace />;
 
   return (
-    <div className="space-y-4">
+    <div className={activeTab === "walkthrough" ? "flex h-[calc(100dvh-6.5rem)] flex-col gap-4 lg:h-[calc(100dvh-4rem)]" : "space-y-4"}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <Link to={tactics} className="mb-1 inline-flex items-center gap-1 text-sm font-medium text-neutral-500 hover:text-neutral-900">
@@ -70,7 +70,9 @@ export const FormationEditorPage = () => {
       {activeTab === "formation" ? (
         <PitchComponent formationId={formationId} canEdit={isStaff} />
       ) : players ? (
-        <WalkthroughPlannerCanvas key={formationId} formationId={formationId} players={players} />
+        <div className="min-h-0 flex-1">
+          <WalkthroughPlannerCanvas key={formationId} formationId={formationId} players={players} />
+        </div>
       ) : (
         <LoadingSpinner label="Loading players..." />
       )}
