@@ -1,6 +1,6 @@
+import { ChevronLeft, ChevronRight, Pause, Play, Redo2, Repeat, SkipBack, SkipForward, Undo2 } from 'lucide-react';
 import { PlaybackSpeed } from '../../../types';
 import { formatTime } from '../../../utils/walkthroughHelpers';
-import { Button } from '../../ui/Button';
 
 interface WalkthroughControlsProps {
   isPlaying: boolean;
@@ -13,6 +13,7 @@ interface WalkthroughControlsProps {
   onPrevFrame: () => void;
   onNextFrame: () => void;
   onGoToEnd: () => void;
+  onSeek: (time: number) => void;
   onSetSpeed: (speed: PlaybackSpeed) => void;
   onToggleLoop: () => void;
   canUndo: boolean;
@@ -20,6 +21,10 @@ interface WalkthroughControlsProps {
   onUndo: () => void;
   onRedo: () => void;
 }
+
+const SPEEDS: PlaybackSpeed[] = [0.5, 1, 2];
+
+const iconButton = 'rounded-md p-1.5 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-40 disabled:hover:bg-transparent';
 
 export const WalkthroughControls = ({
   isPlaying,
@@ -32,6 +37,7 @@ export const WalkthroughControls = ({
   onPrevFrame,
   onNextFrame,
   onGoToEnd,
+  onSeek,
   onSetSpeed,
   onToggleLoop,
   canUndo,
@@ -40,112 +46,79 @@ export const WalkthroughControls = ({
   onRedo,
 }: WalkthroughControlsProps) => {
   return (
-    <div className="bg-surface border border-neutral-200 rounded-lg p-4 shadow-sm">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onRestart}
-            title="Restart"
-          >
-            ⏮
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onPrevFrame}
-            title="Previous Frame"
-          >
-            ⏪
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onTogglePlay}
-            title={isPlaying ? 'Pause' : 'Play'}
-          >
-            {isPlaying ? '⏸' : '▶️'}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onNextFrame}
-            title="Next Frame"
-          >
-            ⏩
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onGoToEnd}
-            title="Go to End"
-          >
-            ⏭
-          </Button>
-        </div>
+    <div className="flex items-center gap-3 rounded-xl border border-neutral-200 bg-surface px-3 py-2">
+      <div className="flex items-center gap-0.5">
+        <button type="button" className={iconButton} onClick={onRestart} title="Restart (R)" aria-label="Restart">
+          <SkipBack className="h-4 w-4" />
+        </button>
+        <button type="button" className={iconButton} onClick={onPrevFrame} title="Back a little (←)" aria-label="Back a little">
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onTogglePlay}
+          title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+          aria-label={isPlaying ? 'Pause' : 'Play'}
+          className="mx-1 flex h-9 w-9 items-center justify-center rounded-full bg-primary-600 text-white hover:bg-primary-700"
+        >
+          {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
+        </button>
+        <button type="button" className={iconButton} onClick={onNextFrame} title="Forward a little (→)" aria-label="Forward a little">
+          <ChevronRight className="h-4 w-4" />
+        </button>
+        <button type="button" className={iconButton} onClick={onGoToEnd} title="Go to end" aria-label="Go to end">
+          <SkipForward className="h-4 w-4" />
+        </button>
+      </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-neutral-600">Speed:</span>
-          <div className="flex gap-1">
-            <Button
-              variant={speed === 0.5 ? 'primary' : 'outline'}
-              size="sm"
-              onClick={() => onSetSpeed(0.5)}
-            >
-              0.5x
-            </Button>
-            <Button
-              variant={speed === 1 ? 'primary' : 'outline'}
-              size="sm"
-              onClick={() => onSetSpeed(1)}
-            >
-              1x
-            </Button>
-            <Button
-              variant={speed === 2 ? 'primary' : 'outline'}
-              size="sm"
-              onClick={() => onSetSpeed(2)}
-            >
-              2x
-            </Button>
-          </div>
-        </div>
+      <input
+        type="range"
+        min={0}
+        max={Math.max(duration, 1)}
+        step={10}
+        value={Math.min(currentTime, duration)}
+        onChange={(e) => onSeek(Number(e.target.value))}
+        disabled={duration === 0}
+        aria-label="Playback position"
+        className="h-1.5 min-w-0 flex-1 cursor-pointer accent-primary-600"
+      />
 
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={loop}
-            onChange={onToggleLoop}
-            className="w-4 h-4 text-primary-600 border-neutral-300 rounded focus:ring-primary-500"
-          />
-          <span className="text-sm text-neutral-700">Loop</span>
-        </label>
+      <span className="shrink-0 font-mono text-xs text-neutral-600">
+        {formatTime(currentTime)} / {formatTime(duration)}
+      </span>
 
-        <div className="flex items-center gap-2 border-l border-neutral-200 pl-4">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onUndo}
-            disabled={!canUndo}
-            title="Undo (Ctrl+Z)"
+      <div className="flex shrink-0 items-center rounded-md border border-neutral-200 p-0.5">
+        {SPEEDS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => onSetSpeed(option)}
+            className={`rounded px-1.5 py-0.5 text-xs font-medium ${
+              speed === option ? 'bg-primary-600 text-white' : 'text-neutral-600 hover:bg-neutral-100'
+            }`}
           >
-            ↶
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onRedo}
-            disabled={!canRedo}
-            title="Redo (Ctrl+Y)"
-          >
-            ↷
-          </Button>
-        </div>
+            {option}x
+          </button>
+        ))}
+      </div>
 
-        <div className="text-sm font-mono text-neutral-700">
-          {formatTime(currentTime)} / {formatTime(duration)}
-        </div>
+      <div className="flex shrink-0 items-center gap-0.5 border-l border-neutral-200 pl-2">
+        <button
+          type="button"
+          className={`${iconButton} ${loop ? 'bg-primary-50 text-primary-700' : ''}`}
+          onClick={onToggleLoop}
+          title={loop ? 'Loop on' : 'Loop off'}
+          aria-pressed={loop}
+          aria-label="Loop"
+        >
+          <Repeat className="h-4 w-4" />
+        </button>
+        <button type="button" className={iconButton} onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
+          <Undo2 className="h-4 w-4" />
+        </button>
+        <button type="button" className={iconButton} onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Y)" aria-label="Redo">
+          <Redo2 className="h-4 w-4" />
+        </button>
       </div>
     </div>
   );

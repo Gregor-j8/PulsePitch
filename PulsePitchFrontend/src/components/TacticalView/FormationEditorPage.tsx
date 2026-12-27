@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Clapperboard, LayoutGrid, Settings2, Workflow } from "lucide-react";
+import { ArrowLeft, Clapperboard, LayoutGrid, Settings2 } from "lucide-react";
 import { useGetFormationsById } from "../../hooks/useFormation";
 import { usePlayersByFormationId } from "../../hooks/usePlayersInFormation";
 import { useCurrentTeam } from "../../hooks/useCurrentTeam";
@@ -10,17 +10,13 @@ import { NotFound } from "../NotFound";
 import { FormationDetailsModal } from "./FormationDetailsModal";
 import { PitchComponent } from "./PitchComponent";
 import { WalkthroughPlannerCanvas } from "./WalkthroughPlanner/WalkthroughPlannerCanvas";
-import { PlaysTab } from "./Plays/PlaysTab";
 
-type EditorTab = "formation" | "plays" | "walkthrough";
+type EditorTab = "formation" | "walkthrough";
 
 const TABS: SegmentedOption<EditorTab>[] = [
   { key: "formation", label: "Formation", icon: LayoutGrid },
-  { key: "plays", label: "Plays", icon: Workflow },
   { key: "walkthrough", label: "Walkthrough", icon: Clapperboard },
 ];
-
-const ignoreEditingChange = () => {};
 
 export const FormationEditorPage = () => {
   const navigate = useNavigate();
@@ -34,16 +30,15 @@ export const FormationEditorPage = () => {
   const { data: players } = usePlayersByFormationId(formationId);
 
   const tactics = `/teams/${teamId}/tactics`;
-  const requestedView = searchParams.get("view");
-  const activeTab: EditorTab = isStaff && (requestedView === "walkthrough" || requestedView === "plays") ? requestedView : "formation";
-  const selectTab = (tab: EditorTab) => setSearchParams(tab === "formation" ? {} : { view: tab }, { replace: true });
+  const activeTab: EditorTab = isStaff && searchParams.get("view") === "walkthrough" ? "walkthrough" : "formation";
+  const selectTab = (tab: EditorTab) => setSearchParams(tab === "walkthrough" ? { view: "walkthrough" } : {}, { replace: true });
 
   if (!Number.isFinite(formationId) || isError) return <NotFound />;
   if (isLoading || !formation) return <LoadingSpinner label="Loading formation..." />;
   if (formation.teamId !== teamId) return <Navigate to={tactics} replace />;
 
   return (
-    <div className="space-y-4">
+    <div className={activeTab === "walkthrough" ? "flex h-[calc(100dvh-6.5rem)] flex-col gap-4 lg:h-[calc(100dvh-4rem)]" : "space-y-4"}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <Link to={tactics} className="mb-1 inline-flex items-center gap-1 text-sm font-medium text-neutral-500 hover:text-neutral-900">
@@ -74,10 +69,10 @@ export const FormationEditorPage = () => {
 
       {activeTab === "formation" ? (
         <PitchComponent formationId={formationId} canEdit={isStaff} />
-      ) : activeTab === "plays" ? (
-        <PlaysTab key={formationId} formationId={formationId} onEditingChange={ignoreEditingChange} />
       ) : players ? (
-        <WalkthroughPlannerCanvas key={formationId} formationId={formationId} players={players} />
+        <div className="min-h-0 flex-1">
+          <WalkthroughPlannerCanvas key={formationId} formationId={formationId} players={players} />
+        </div>
       ) : (
         <LoadingSpinner label="Loading players..." />
       )}
